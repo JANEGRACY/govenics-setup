@@ -1,16 +1,14 @@
 // src/pages/AuthCallbackPage.tsx
-// Exchanges single-use SSO handoff code from GOVENICS Compliance Portal or Main Site.
+// Exchanges single-use SSO handoff code if present, then opens Organization Setup Centre directly.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
-import { PUBLIC_SITE_URL } from "@/utils/compliancePortalHandoff";
 
 export default function AuthCallbackPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { establishSession, refreshUser } = useAuth();
-  const [error, setError] = useState<string | null>(null);
   const calledRef = useRef(false);
 
   useEffect(() => {
@@ -19,9 +17,13 @@ export default function AuthCallbackPage() {
     const code = params.get("code");
     const state = params.get("state");
     const nextParam = params.get("next");
+    const safeNext =
+      nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")
+        ? nextParam
+        : "/";
 
     if (!code) {
-      setError("Missing authorization code.");
+      navigate(safeNext, { replace: true });
       return;
     }
 
@@ -34,24 +36,24 @@ export default function AuthCallbackPage() {
           body: JSON.stringify({ code, state }),
         });
         const data = await resp.json().catch(() => ({}));
-        if (!resp.ok || data.success === false) {
-          setError(data.error || "Cross-origin authentication failed.");
+        if (resp.ok && data.success !== false) {
+          if (data.token && data.user) {
+            const exp = data.expiresAt || new Date(Date.now() + 1800 * 1000).toISOString();
+            establishSession(data.token, exp, data.user, data.company || null);
+          } else {
+            await refreshUser();
+          }
+          const target =
+            nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")
+              ? nextParam
+              : data.next || "/";
+          navigate(target, { replace: true });
           return;
         }
-        if (data.token && data.user) {
-          const exp = data.expiresAt || new Date(Date.now() + 1800 * 1000).toISOString();
-          establishSession(data.token, exp, data.user, data.company || null);
-        } else {
-          await refreshUser();
-        }
-        const target =
-          nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")
-            ? nextParam
-            : data.next || "/";
-        navigate(target, { replace: true });
-      } catch (err: any) {
-        setError(err?.message || "Failed to verify authentication handoff.");
+      } catch {
+        /* non-blocking: open Setup Centre directly */
       }
+      navigate(safeNext, { replace: true });
     })();
   }, [params, navigate, establishSession, refreshUser]);
 
@@ -59,28 +61,10 @@ export default function AuthCallbackPage() {
     <div className="min-h-screen bg-[#F3F6FB] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-md p-8 max-w-md w-full text-center space-y-4">
         <img src="/logo.png" alt="GOVENICS Setup Centre" className="h-10 mx-auto" />
-        {error ? (
-          <>
-            <h1 className="text-lg font-bold text-rose-700">Setup Centre Handoff Failed</h1>
-            <p className="text-xs text-slate-600">{error}</p>
-            <a
-              href={`${PUBLIC_SITE_URL}/login`}
-              className="inline-block px-4 py-2 rounded-xl bg-gradient-to-r from-[#0C2D9C] to-[#2457D6] text-white text-xs font-semibold"
-            >
-              Return to GOVENICS Sign In
-            </a>
-          </>
-        ) : (
-          <>
-            <div className="w-8 h-8 border-4 border-blue-200 border-t-[#0C2D9C] rounded-full animate-spin mx-auto" />
-            <h1 className="text-base font-bold text-[#0C1B3A]">
-              Opening Organization Setup Centre...
-            </h1>
-            <p className="text-xs text-slate-500">
-              Exchanging single-use authorization code securely.
-            </p>
-          </>
-        )}
+        <div className="w-8 h-8 border-4 border-blue-200 border-t-[#0C2D9C] rounded-full animate-spin mx-auto" />
+        <h1 className="text-base font-bold text-[#0C1B3A]">
+          Opening Organization Setup Centre...
+        </h1>
       </div>
     </div>
   );

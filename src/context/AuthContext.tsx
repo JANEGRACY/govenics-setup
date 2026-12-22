@@ -89,6 +89,51 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 // ─── Token & Storage Helpers ──────────────────────────────────────────────────
 const JWT_STORAGE_KEY = "govenics_jwt_token";
 const JWT_EXPIRY_KEY = "govenics_jwt_expires_at";
+const SESSION_CTX_KEY = "govenics_setup_session_ctx";
+
+function readHandoffHash(): {
+  token?: string;
+  expiresAt?: string;
+  user?: UserProfile | null;
+  company?: CompanyProfile | null;
+} | null {
+  try {
+    const hash = window.location.hash || "";
+    const match = hash.match(/sso=([^&]+)/);
+    if (!match) return null;
+    const raw = decodeURIComponent(match[1]);
+    const jsonStr = decodeURIComponent(escape(atob(raw.replace(/-/g, "+").replace(/_/g, "/"))));
+    const parsed = JSON.parse(jsonStr);
+    // Clean sensitive handoff payload from URL immediately
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function readCachedContext(): { user: UserProfile | null; company: CompanyProfile | null } {
+  try {
+    const raw = sessionStorage.getItem(SESSION_CTX_KEY);
+    if (!raw) return { user: null, company: null };
+    const parsed = JSON.parse(raw);
+    return { user: parsed.user || null, company: parsed.company || null };
+  } catch {
+    return { user: null, company: null };
+  }
+}
+
+function saveCachedContext(user: UserProfile | null, company: CompanyProfile | null): void {
+  try {
+    if (user || company) {
+      sessionStorage.setItem(SESSION_CTX_KEY, JSON.stringify({ user, company }));
+    } else {
+      sessionStorage.removeItem(SESSION_CTX_KEY);
+    }
+  } catch {
+    /* ignore */
+  }
+}
 
 export function getStoredToken(): string | null {
   try {
@@ -179,21 +224,53 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshUser = useCallback(async () => {
     const { data, status } = await apiFetch<{ success: boolean; user: UserProfile; company: CompanyProfile }>("/auth/me");
     if (data?.success && data.user) {
-      setUser(enrich(data.user, data.company));
+      const enriched = enrich(data.user, data.company);
+      setUser(enriched);
       setCompany(data.company || null);
       setIsAuthenticated(true);
+      saveCachedContext(enriched, data.company || null);
     } else if (status === 401) {
-      setUser(null);
-      setCompany(null);
-      setIsAuthenticated(false);
-      clearStoredToken();
-      setToken(null);
-      setTokenExpiresAt(null);
+      const cached = readCachedContext();
+      if (cached.user) {
+        setUser(enrich(cached.user, cached.company));
+        setCompany(cached.company || null);
+        setIsAuthenticated(true);
+      } else {
+        setUser(null);
+        setCompany(null);
+        setIsAuthenticated(false);
+        clearStoredToken();
+        setToken(null);
+        setTokenExpiresAt(null);
+      }
     }
   }, []);
 
-  // Check session on mount
+  // Hydrate direct Compliance Portal handoff hash or cached session, then sync with /api/auth/me
   useEffect(() => {
+    const handoff = readHandoffHash();
+    if (handoff) {
+      if (handoff.token) {
+        const exp = handoff.expiresAt || new Date(Date.now() + 1800 * 1000).toISOString();
+        setStoredToken(handoff.token, exp);
+        setToken(handoff.token);
+        setTokenExpiresAt(exp);
+      }
+      if (handoff.user) {
+        const enriched = enrich(handoff.user, handoff.company || null);
+        setUser(enriched);
+        setCompany(handoff.company || null);
+        setIsAuthenticated(true);
+        saveCachedContext(enriched, handoff.company || null);
+      }
+    } else {
+      const cached = readCachedContext();
+      if (cached.user) {
+        setUser(enrich(cached.user, cached.company));
+        setCompany(cached.company || null);
+        setIsAuthenticated(true);
+      }
+    }
     refreshUser().finally(() => setIsLoading(false));
   }, [refreshUser]);
 

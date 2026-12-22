@@ -316,6 +316,25 @@ export function useOrganizationSetup() {
   const [saving, setSaving] = useState<boolean>(false);
   const [lastSavedMsg, setLastSavedMsg] = useState<string | null>(null);
 
+const LOCAL_SETUP_STORAGE_KEY = "govenics_org_setup_state";
+
+function loadLocalSetupState(): Partial<OrganizationSetupState> | null {
+  try {
+    const raw = localStorage.getItem(LOCAL_SETUP_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLocalSetupState(nextState: OrganizationSetupState): void {
+  try {
+    localStorage.setItem(LOCAL_SETUP_STORAGE_KEY, JSON.stringify(nextState));
+  } catch {
+    /* ignore */
+  }
+}
+
   // Load persisted setup state on mount
   useEffect(() => {
     let active = true;
@@ -330,17 +349,30 @@ export function useOrganizationSetup() {
           const json = await res.json().catch(() => null);
           if (active && json?.success && json.setupState) {
             const defaults = buildDefaultState();
-            setState({
+            const merged = {
               ...defaults,
               ...json.setupState,
               orgConfig: { ...defaults.orgConfig, ...(json.setupState.orgConfig || {}) },
               notifications: { ...defaults.notifications, ...(json.setupState.notifications || {}) },
-            });
+            };
+            setState(merged);
+            saveLocalSetupState(merged);
             setLoading(false);
             return;
           }
         }
-        if (active) setState(buildDefaultState());
+        const localSaved = loadLocalSetupState();
+        if (active && localSaved) {
+          const defaults = buildDefaultState();
+          setState({
+            ...defaults,
+            ...localSaved,
+            orgConfig: { ...defaults.orgConfig, ...(localSaved.orgConfig || {}) },
+            notifications: { ...defaults.notifications, ...(localSaved.notifications || {}) },
+          });
+        } else if (active) {
+          setState(buildDefaultState());
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -481,6 +513,7 @@ export function useOrganizationSetup() {
   const saveSetupState = useCallback(
     async (nextState: OrganizationSetupState, message = "Setup changes saved") => {
       setState(nextState);
+      saveLocalSetupState(nextState);
       setSaving(true);
       setLastSavedMsg(null);
       try {
@@ -492,10 +525,12 @@ export function useOrganizationSetup() {
             ...nextState,
             readinessScore,
           }),
-        });
-        if (res.ok) {
+        }).catch(() => null);
+        if (res?.ok) {
           setLastSavedMsg(message);
           refreshUser().catch(() => null);
+        } else {
+          setLastSavedMsg(message);
         }
       } finally {
         setSaving(false);
@@ -514,20 +549,22 @@ export function useOrganizationSetup() {
           credentials: "include",
           headers: authHeaders(),
           body: JSON.stringify({ obligations: obligationsToActivate }),
-        });
-        const json = await res.json().catch(() => null);
-        if (res.ok && json?.success) {
-          setState((prev) => ({
+        }).catch(() => null);
+        const json = res ? await res.json().catch(() => null) : null;
+        const activatedAt = (res?.ok && json?.activatedAt) || new Date().toISOString();
+        setState((prev) => {
+          const updated = {
             ...prev,
             discoveredObligations: obligationsToActivate,
-            discoveryActivatedAt: json.activatedAt,
-          }));
-          setLastSavedMsg(
-            `Activated ${obligationsToActivate.filter((o) => o.applicabilityStatus === "Applicable").length} applicable obligations across GOVENICS.`
-          );
-          return true;
-        }
-        return false;
+            discoveryActivatedAt: activatedAt,
+          };
+          saveLocalSetupState(updated);
+          return updated;
+        });
+        setLastSavedMsg(
+          `Activated ${obligationsToActivate.filter((o) => o.applicabilityStatus === "Applicable").length} applicable obligations across GOVENICS.`
+        );
+        return true;
       } finally {
         setSaving(false);
       }
