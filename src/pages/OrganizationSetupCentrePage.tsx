@@ -218,6 +218,8 @@ export default function OrganizationSetupCentrePage() {
                 {activeStepKey === "roles" && (
                   <RolesResponsibilitiesStep
                     rolesRaci={state.rolesRaci}
+                    keyPersons={state.keyPersons}
+                    departments={state.departments}
                     onChange={(rolesRaci) => setState((prev) => ({ ...prev, rolesRaci }))}
                   />
                 )}
