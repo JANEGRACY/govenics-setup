@@ -117,9 +117,6 @@ export default async function handler(req, res) {
     const DOC_TABLES = [
       { table: "regulatory_documents", name: "Regulatory Documents Repository", subType: "Statutory Document" },
       { table: "regulatory_document_versions", name: "Regulatory Document Versions", subType: "Versioned Filing" },
-      { table: "daily_reports", name: "Daily Compliance Reports", subType: "Generated Report" },
-      { table: "weekly_reports", name: "Weekly Compliance Reports", subType: "Generated Report" },
-      { table: "monthly_reports", name: "Monthly Board Reports", subType: "Generated Report" },
     ];
 
     const EMAIL_TABLES = [
