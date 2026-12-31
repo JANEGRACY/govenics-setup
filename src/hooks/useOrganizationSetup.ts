@@ -18,7 +18,7 @@ import {
 } from "@/data/healthcareComplianceCatalogue";
 import { resolveIsoStandard } from "@/utils/isoResolver";
 import {
-  buildDefaultDataSources,
+  buildEmptyDataSources,
   type SetupDataSourcesMap,
 } from "@/data/setupDataSources";
 
@@ -319,18 +319,56 @@ export function useOrganizationSetup() {
         escalationAfterDaysL3: 7,
         digestFrequency: "Weekly",
       },
-      dataSources: buildDefaultDataSources(
-        industryMode,
-        user?.fullName || "Primary Compliance Lead"
-      ),
+      dataSources: buildEmptyDataSources(),
       discoveredObligations: [],
     };
   }, [industryMode, company, user, activeFunctions, defaultFacilityKey]);
 
   const [state, setState] = useState<OrganizationSetupState>(() => buildDefaultState());
+  const [liveDataSources, setLiveDataSources] = useState<SetupDataSourcesMap>(() =>
+    buildEmptyDataSources()
+  );
+  const [dataSourcesLoading, setDataSourcesLoading] = useState<boolean>(true);
+  const [dataSourcesSyncedAt, setDataSourcesSyncedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
   const [lastSavedMsg, setLastSavedMsg] = useState<string | null>(null);
+
+  const refreshLiveDataSources = useCallback(async (showToast = false) => {
+    setDataSourcesLoading(true);
+    try {
+      const res = await fetch("/api/setup/data-sources", {
+        credentials: "include",
+        headers: authHeaders(),
+      }).catch(() => null);
+      if (res?.ok) {
+        const json = await res.json().catch(() => null);
+        if (json?.success && json.dataSources) {
+          const empty = buildEmptyDataSources();
+          setLiveDataSources({
+            db: Array.isArray(json.dataSources.db) ? json.dataSources.db : empty.db,
+            cms: Array.isArray(json.dataSources.cms) ? json.dataSources.cms : empty.cms,
+            videos: Array.isArray(json.dataSources.videos) ? json.dataSources.videos : empty.videos,
+            docs: Array.isArray(json.dataSources.docs) ? json.dataSources.docs : empty.docs,
+            emails: Array.isArray(json.dataSources.emails) ? json.dataSources.emails : empty.emails,
+            whatsapps: Array.isArray(json.dataSources.whatsapps) ? json.dataSources.whatsapps : empty.whatsapps,
+          });
+          setDataSourcesSyncedAt(json.syncedAt || new Date().toISOString());
+          if (showToast) {
+            setLastSavedMsg("Live Supabase, CMS & channel telemetry synced.");
+          }
+          return;
+        }
+      }
+      setLiveDataSources(buildEmptyDataSources());
+    } finally {
+      setDataSourcesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshLiveDataSources(false);
+  }, [refreshLiveDataSources]);
 
   const storageScopeKey = useMemo(() => {
     const id = company?.companyId || user?.companyId || user?.userId || "default";
@@ -399,7 +437,7 @@ export function useOrganizationSetup() {
             defaults.orgConfig.industrySector,
         },
         notifications: { ...defaults.notifications, ...(saved.notifications || {}) },
-        dataSources: { ...defaults.dataSources, ...(saved.dataSources || {}) },
+        dataSources: defaults.dataSources,
       };
     },
     [company?.industrySector, user?.industry]
@@ -635,6 +673,11 @@ export function useOrganizationSetup() {
   return {
     state,
     setState,
+    liveDataSources,
+    setLiveDataSources,
+    dataSourcesLoading,
+    dataSourcesSyncedAt,
+    refreshLiveDataSources,
     industryMode,
     activeFunctions,
     readinessChecks,

@@ -56,6 +56,11 @@ export default function OrganizationSetupCentrePage() {
   const {
     state,
     setState,
+    liveDataSources,
+    setLiveDataSources,
+    dataSourcesLoading,
+    dataSourcesSyncedAt,
+    refreshLiveDataSources,
     industryMode,
     activeFunctions,
     readinessChecks,
@@ -111,15 +116,12 @@ export default function OrganizationSetupCentrePage() {
   };
 
   const handleUpdateDataSources = (nextDataSources: SetupDataSourcesMap, toastMsg?: string) => {
+    setLiveDataSources(nextDataSources);
     const nextState = { ...state, dataSources: nextDataSources };
     saveSetupState(nextState, toastMsg || "Data source configuration updated.");
   };
 
-  // Circular SVG ring math for Setup Readiness
-  const ringRadius = 22;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringOffset =
-    ringCircumference - (Math.min(100, Math.max(0, readinessScore)) / 100) * ringCircumference;
+  const readinessPercent = Math.min(100, Math.max(0, readinessScore));
 
   return (
     <SetupLayout>
@@ -170,54 +172,43 @@ export default function OrganizationSetupCentrePage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3 shrink-0">
-              {/* Circular Setup Readiness Ring Card */}
-              <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-white/12 border border-white/20 backdrop-blur-xs">
-                <div className="relative w-13 h-13 flex items-center justify-center">
-                  <svg className="w-13 h-13 -rotate-90" viewBox="0 0 54 54">
-                    <circle
-                      cx="27"
-                      cy="27"
-                      r={ringRadius}
-                      fill="none"
-                      stroke="rgba(255,255,255,0.2)"
-                      strokeWidth="4.5"
-                    />
-                    <circle
-                      cx="27"
-                      cy="27"
-                      r={ringRadius}
-                      fill="none"
-                      stroke="#7DD3FC"
-                      strokeWidth="4.5"
-                      strokeLinecap="round"
-                      strokeDasharray={ringCircumference}
-                      strokeDashoffset={ringOffset}
-                      className="transition-all duration-500"
-                    />
-                  </svg>
-                  <span className="absolute text-xs font-black tabular-nums text-white">
-                    {readinessScore}%
+              {/* Sleek Setup Readiness Progress Card */}
+              <button
+                type="button"
+                onClick={() => goToStep("readiness")}
+                title="View Setup Readiness Review"
+                className="group min-w-[205px] px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/25 hover:border-sky-300/60 backdrop-blur-md transition-all text-left shadow-sm"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-100">
+                      Setup Readiness
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded-md bg-sky-400/20 border border-sky-300/30 text-[9px] font-extrabold text-sky-100">
+                      {readinessPercent >= 90
+                        ? "Audit Ready"
+                        : readinessPercent >= 60
+                          ? "In Progress"
+                          : "Getting Started"}
+                    </span>
+                  </div>
+                  <span className="text-lg font-black tabular-nums text-white leading-none">
+                    {readinessPercent}%
                   </span>
                 </div>
-                <div className="text-left">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-blue-200">
-                    Setup Readiness
-                  </div>
-                  <div className="text-xs font-extrabold text-white mt-0.5">
-                    {readinessScore >= 90
-                      ? "Audit Ready"
-                      : readinessScore >= 60
-                        ? "In Progress"
-                        : "Getting Started"}
-                  </div>
+                <div className="mt-2 w-full h-1.5 rounded-full bg-white/20 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-sky-300 via-cyan-200 to-white transition-all duration-500"
+                    style={{ width: `${readinessPercent}%` }}
+                  />
                 </div>
-              </div>
+              </button>
 
               <button
                 type="button"
                 disabled={saving}
                 onClick={() => saveSetupState(state, "All setup changes saved.")}
-                className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-white text-[#0C1B3A] hover:bg-blue-50 text-xs font-extrabold shadow-sm transition-all disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-[#0C1B3A] hover:bg-sky-50 text-xs font-extrabold shadow-md ring-1 ring-white/40 transition-all disabled:opacity-50"
               >
                 <Save className="w-4 h-4 text-[#2457D6]" />
                 <span>{saving ? "Saving..." : "Save Progress"}</span>
@@ -236,7 +227,10 @@ export default function OrganizationSetupCentrePage() {
 
         {/* Enterprise Data & Communication Sources Stat Cards + Drill-Down (DB, CMS, Videos, Docs, Emails, Whatsapps) */}
         <DataSourcesStatCards
-          dataSources={state.dataSources}
+          dataSources={liveDataSources}
+          loading={dataSourcesLoading}
+          syncedAt={dataSourcesSyncedAt}
+          onRefreshLive={() => refreshLiveDataSources(true)}
           onUpdateDataSources={handleUpdateDataSources}
           onJumpToStep={goToStep}
         />

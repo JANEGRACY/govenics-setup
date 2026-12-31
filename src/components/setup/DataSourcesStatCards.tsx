@@ -1,6 +1,7 @@
 // src/components/setup/DataSourcesStatCards.tsx
-// Executive 6-card telemetry strip (DB, CMS, Videos, Docs, Emails, Whatsapps)
-// with interactive drill-down drawer, live filtering, inline source creation, and sync controls.
+// Executive 6-card live telemetry strip (DB, CMS, Videos, Docs, Emails, Whatsapps)
+// backed by real Supabase & WordPress CMS data from /api/setup/data-sources.
+// Shows "Nil" whenever a channel has zero live records (never displays fake data).
 
 import { useMemo, useState } from "react";
 import {
@@ -30,10 +31,14 @@ import {
   ArrowUpRight,
   Activity,
   Sparkles,
+  Inbox,
 } from "lucide-react";
 
 interface Props {
   dataSources: SetupDataSourcesMap;
+  loading?: boolean;
+  syncedAt?: string | null;
+  onRefreshLive: () => Promise<void> | void;
   onUpdateDataSources: (next: SetupDataSourcesMap, toastMsg?: string) => void;
   onJumpToStep?: (stepKey: SetupStepKey) => void;
 }
@@ -101,27 +106,29 @@ function StatusBadge({ status }: { status: DataSourceStatus }) {
 
 export function DataSourcesStatCards({
   dataSources,
+  loading = false,
+  syncedAt,
+  onRefreshLive,
   onUpdateDataSources,
   onJumpToStep,
 }: Props) {
   const [selectedKey, setSelectedKey] = useState<DataSourceCategoryKey | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | DataSourceStatus>("All");
-  const [syncingCategory, setSyncingCategory] = useState<DataSourceCategoryKey | null>(null);
+  const [syncing, setSyncing] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
 
-  // Add Source inline form state
+  // Inline Add Source form state
   const [newName, setNewName] = useState("");
   const [newSubType, setNewSubType] = useState("");
   const [newLinkedModule, setNewLinkedModule] = useState(MODULE_OPTIONS[0]);
   const [newOwner, setNewOwner] = useState("");
   const [newEndpoint, setNewEndpoint] = useState("");
-  const [newCount, setNewCount] = useState("1");
+  const [newCount, setNewCount] = useState("0");
 
   const overallSummary = useMemo(() => {
     let totalSources = 0;
     let connectedSources = 0;
-    let attentionSources = 0;
     let totalItems = 0;
     for (const cat of DATA_SOURCE_CATEGORIES) {
       const items = dataSources[cat.key] || [];
@@ -129,10 +136,9 @@ export function DataSourcesStatCards({
       for (const item of items) {
         totalItems += item.recordsCount || 0;
         if (item.status === "Connected" || item.status === "Syncing") connectedSources += 1;
-        if (item.status === "Needs Attention") attentionSources += 1;
       }
     }
-    return { totalSources, connectedSources, attentionSources, totalItems };
+    return { totalSources, connectedSources, totalItems };
   }, [dataSources]);
 
   const activeCategoryMeta = useMemo(
@@ -168,24 +174,13 @@ export function DataSourcesStatCards({
     }
   };
 
-  const handleSyncCategory = (key: DataSourceCategoryKey) => {
-    setSyncingCategory(key);
-    setTimeout(() => {
-      const items = (dataSources[key] || []).map((item) =>
-        item.status === "Paused"
-          ? item
-          : {
-              ...item,
-              status: "Connected" as DataSourceStatus,
-              lastSynced: "Just now",
-            }
-      );
-      onUpdateDataSources(
-        { ...dataSources, [key]: items },
-        `${DATA_SOURCE_CATEGORIES.find((c) => c.key === key)?.label || key.toUpperCase()} sources synced successfully.`
-      );
-      setSyncingCategory(null);
-    }, 600);
+  const handleLiveSync = async () => {
+    setSyncing(true);
+    try {
+      await onRefreshLive();
+    } finally {
+      setSyncing(false);
+    }
   };
 
   const handleToggleItemStatus = (key: DataSourceCategoryKey, id: string) => {
@@ -196,7 +191,7 @@ export function DataSourcesStatCards({
       return {
         ...item,
         status: nextStatus,
-        lastSynced: nextStatus === "Connected" ? "Just now" : item.lastSynced,
+        lastSynced: nextStatus === "Connected" ? "Live now" : item.lastSynced,
       };
     });
     onUpdateDataSources({ ...dataSources, [key]: items });
@@ -216,7 +211,7 @@ export function DataSourcesStatCards({
       volumeLabel: `${parsedCount.toLocaleString("en-IN")} ${activeCategoryMeta.unitLabel.toLowerCase()}`,
       owner: newOwner.trim() || "Compliance Admin",
       status: "Connected",
-      lastSynced: "Just now",
+      lastSynced: "Just added",
       endpointOrPath: newEndpoint.trim() || `/${selectedKey}/${newName.trim().toLowerCase().replace(/\s+/g, "-")}`,
     };
 
@@ -226,14 +221,23 @@ export function DataSourcesStatCards({
     };
     onUpdateDataSources(
       nextMap,
-      `Added "${created.name}" to ${activeCategoryMeta.label} sources.`
+      `Connected "${created.name}" under ${activeCategoryMeta.label}.`
     );
     setNewName("");
     setNewOwner("");
     setNewEndpoint("");
-    setNewCount("1");
+    setNewCount("0");
     setShowAddForm(false);
   };
+
+  const syncedTimeText = useMemo(() => {
+    if (!syncedAt) return null;
+    try {
+      return new Date(syncedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    } catch {
+      return null;
+    }
+  }, [syncedAt]);
 
   return (
     <section className="space-y-3.5" aria-label="Connected Data and Communication Sources">
@@ -244,27 +248,47 @@ export function DataSourcesStatCards({
             <Activity className="w-3.5 h-3.5 text-[#2457D6]" />
           </div>
           <div>
-            <h2 className="text-sm font-black text-[#0C1B3A] tracking-tight flex items-center gap-2">
+            <h2 className="text-sm font-black text-[#0C1B3A] tracking-tight flex flex-wrap items-center gap-2">
               <span>Enterprise Data &amp; Communication Sources</span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
-                {overallSummary.connectedSources}/{overallSummary.totalSources} Live
-              </span>
-              {overallSummary.attentionSources > 0 && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200 tabular-nums">
-                  {overallSummary.attentionSources} Attention
+              {loading ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#102D78] border border-blue-200">
+                  <RefreshCw className="w-2.5 h-2.5 animate-spin" />
+                  Syncing live...
+                </span>
+              ) : overallSummary.totalSources > 0 ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
+                  {overallSummary.connectedSources}/{overallSummary.totalSources} Live
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                  Nil Connected
                 </span>
               )}
             </h2>
             <p className="text-[11px] text-slate-500">
-              Select any channel card below to inspect indexed items, sync status, or connect a new source.
+              Live telemetry synced from Supabase DB, WordPress CMS, and connected channels. Click any card to drill down.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-[11px] font-bold text-slate-500">
+        <div className="flex items-center gap-2 text-[11px] font-bold">
           <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[#0C1B3A] tabular-nums shadow-2xs">
-            {formatCompact(overallSummary.totalItems)} Total Indexed Items
+            {loading
+              ? "Loading..."
+              : overallSummary.totalItems > 0
+                ? `${formatCompact(overallSummary.totalItems)} Live Records`
+                : "Nil Records"}
           </span>
+          <button
+            type="button"
+            disabled={syncing || loading}
+            onClick={handleLiveSync}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-[#2457D6] text-slate-700 hover:text-[#102D78] transition-colors disabled:opacity-50 shadow-2xs"
+            title={syncedTimeText ? `Last synced at ${syncedTimeText}` : "Sync live data"}
+          >
+            <RefreshCw className={`w-3 h-3 text-[#2457D6] ${syncing || loading ? "animate-spin" : ""}`} />
+            <span>{syncing ? "Syncing..." : syncedTimeText ? `Synced ${syncedTimeText}` : "Sync Live"}</span>
+          </button>
         </div>
       </div>
 
@@ -277,9 +301,7 @@ export function DataSourcesStatCards({
           const liveCount = items.filter(
             (i) => i.status === "Connected" || i.status === "Syncing"
           ).length;
-          const attentionCount = items.filter(
-            (i) => i.status === "Needs Attention"
-          ).length;
+          const isNil = !loading && items.length === 0;
           const isSelected = selectedKey === cat.key;
 
           return (
@@ -297,49 +319,60 @@ export function DataSourcesStatCards({
               {/* Top Gradient Accent Bar */}
               <div
                 className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${cat.accentFrom} ${cat.accentTo} ${
-                  isSelected ? "opacity-100" : "opacity-65 group-hover:opacity-100"
+                  isSelected ? "opacity-100" : isNil ? "opacity-35 group-hover:opacity-80" : "opacity-70 group-hover:opacity-100"
                 } transition-opacity`}
               />
 
-              {/* Icon + Live Status Pill */}
+              {/* Icon + Live / Nil Status Pill */}
               <div className="flex items-center justify-between gap-2 pt-0.5">
                 <div
                   className={`w-9 h-9 rounded-xl ${cat.iconBg} flex items-center justify-center shrink-0 transition-transform group-hover:scale-105`}
                 >
-                  <Icon className={`w-4.5 h-4.5 ${cat.iconColor}`} />
+                  <Icon className={`w-4 h-4 ${cat.iconColor}`} />
                 </div>
-                <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border tabular-nums ${
-                    attentionCount > 0
-                      ? "bg-amber-50 text-amber-800 border-amber-200"
-                      : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                  }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      attentionCount > 0 ? "bg-amber-500" : "bg-emerald-500"
-                    }`}
-                  />
-                  {liveCount}/{items.length}
-                </span>
+
+                {loading ? (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-400 border border-slate-200">
+                    ...
+                  </span>
+                ) : isNil ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
+                    Nil
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    {liveCount}/{items.length}
+                  </span>
+                )}
               </div>
 
-              {/* Primary KPI Number */}
+              {/* Primary KPI Number (or Nil) */}
               <div className="mt-3">
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl font-black text-[#0C1B3A] tracking-tight tabular-nums leading-none">
-                    {formatCompact(totalRecords)}
-                  </span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {cat.unitLabel}
-                  </span>
+                  {loading ? (
+                    <span className="inline-block h-6 w-14 rounded-md bg-slate-100 animate-pulse" />
+                  ) : isNil || totalRecords === 0 ? (
+                    <span className="text-2xl font-black text-slate-400 tracking-tight leading-none">
+                      Nil
+                    </span>
+                  ) : (
+                    <>
+                      <span className="text-2xl font-black text-[#0C1B3A] tracking-tight tabular-nums leading-none">
+                        {formatCompact(totalRecords)}
+                      </span>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        {cat.unitLabel}
+                      </span>
+                    </>
+                  )}
                 </div>
                 <div className="mt-1 flex items-center justify-between gap-1">
                   <span className="text-xs font-extrabold text-[#0C1B3A] truncate">
                     {cat.label}
                   </span>
                   <span className="text-[10px] font-semibold text-slate-400 truncate">
-                    {items.length} sources
+                    {loading ? "syncing" : items.length === 0 ? "0 sources" : `${items.length} ${items.length === 1 ? "source" : "sources"}`}
                   </span>
                 </div>
               </div>
@@ -388,7 +421,7 @@ export function DataSourcesStatCards({
                   <span
                     className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider border ${activeCategoryMeta.badgeBg} ${activeCategoryMeta.badgeText}`}
                   >
-                    Drill-Down View
+                    Live Drill-Down
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -400,16 +433,14 @@ export function DataSourcesStatCards({
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
-                disabled={syncingCategory === selectedKey}
-                onClick={() => handleSyncCategory(selectedKey)}
+                disabled={syncing || loading}
+                onClick={handleLiveSync}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:border-[#2457D6] hover:text-[#102D78] text-xs font-bold text-slate-700 transition-colors disabled:opacity-50"
               >
                 <RefreshCw
-                  className={`w-3.5 h-3.5 text-[#2457D6] ${
-                    syncingCategory === selectedKey ? "animate-spin" : ""
-                  }`}
+                  className={`w-3.5 h-3.5 text-[#2457D6] ${syncing || loading ? "animate-spin" : ""}`}
                 />
-                <span>{syncingCategory === selectedKey ? "Syncing..." : "Sync Now"}</span>
+                <span>{syncing || loading ? "Syncing..." : "Sync Now"}</span>
               </button>
 
               <button
@@ -452,32 +483,26 @@ export function DataSourcesStatCards({
                         : "bg-white text-slate-600 border border-slate-200 hover:border-[#2457D6] hover:text-[#102D78]"
                     }`}
                   >
-                    {cat.label} ({count})
+                    {cat.label} ({count === 0 ? "Nil" : count})
                   </button>
                 );
               })}
             </div>
 
-            {/* Sub-KPI Pills */}
             {(() => {
               const allCatItems = dataSources[selectedKey] || [];
               const live = allCatItems.filter((i) => i.status === "Connected" || i.status === "Syncing").length;
-              const attn = allCatItems.filter((i) => i.status === "Needs Attention").length;
               const totalVol = allCatItems.reduce((s, i) => s + (i.recordsCount || 0), 0);
               return (
                 <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold tabular-nums">
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">
                     <Sparkles className="w-3 h-3 text-[#2457D6]" />
-                    {totalVol.toLocaleString("en-IN")} {activeCategoryMeta.unitLabel}
+                    {totalVol > 0 ? `${totalVol.toLocaleString("en-IN")} ${activeCategoryMeta.unitLabel}` : "Nil"}
                   </span>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700">
-                    <CheckCircle2 className="w-3 h-3" />
-                    {live} Active
-                  </span>
-                  {attn > 0 && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">
-                      <AlertTriangle className="w-3 h-3" />
-                      {attn} Needs Attention
+                  {live > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700">
+                      <CheckCircle2 className="w-3 h-3" />
+                      {live} Active
                     </span>
                   )}
                 </div>
@@ -568,125 +593,142 @@ export function DataSourcesStatCards({
             </form>
           )}
 
-          {/* Search & Status Filter Bar */}
-          <div className="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-100">
-            <div className="relative flex-1 max-w-md">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`Filter ${activeCategoryMeta.label} sources by name, owner, or path...`}
-                className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs"
-              />
-            </div>
+          {/* Search & Status Filter Bar (only when items exist) */}
+          {(dataSources[selectedKey] || []).length > 0 && (
+            <div className="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-100">
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={`Filter ${activeCategoryMeta.label} sources by name, owner, or path...`}
+                  className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs"
+                />
+              </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
-              {(["All", "Connected", "Needs Attention", "Paused"] as const).map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setStatusFilter(st)}
-                  className={`px-2.5 py-1 rounded-lg border transition-colors ${
-                    statusFilter === st
-                      ? "bg-[#EAF1FF] text-[#102D78] border-blue-300"
-                      : "bg-white text-slate-600 border-slate-200 hover:border-slate-300"
-                  }`}
-                >
-                  {st}
-                </button>
-              ))}
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                {(["All", "Connected", "Needs Attention", "Paused"] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusFilter(st)}
+                    className={`px-2.5 py-1 rounded-lg border transition-colors ${
+                      statusFilter === st
+                        ? "bg-[#EAF1FF] text-[#102D78] border-blue-300"
+                        : "bg-white text-slate-600 border-slate-200 hover:border-slate-300"
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
-          {/* Drill-Down Data Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr>
-                  <th className="px-5 py-2.5">Source &amp; Endpoint</th>
-                  <th className="px-3 py-2.5">Type</th>
-                  <th className="px-3 py-2.5">Linked Setup Module</th>
-                  <th className="px-3 py-2.5 text-right">{activeCategoryMeta.unitLabel}</th>
-                  <th className="px-3 py-2.5">Volume / Metric</th>
-                  <th className="px-3 py-2.5">Owner</th>
-                  <th className="px-3 py-2.5">Status</th>
-                  <th className="px-3 py-2.5">Last Synced</th>
-                  <th className="px-5 py-2.5 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {activeItems.length === 0 ? (
+          {/* Drill-Down Data Table or Nil Empty State */}
+          {(dataSources[selectedKey] || []).length === 0 ? (
+            <div className="px-6 py-10 text-center space-y-2.5">
+              <div className="w-11 h-11 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center mx-auto">
+                <Inbox className="w-5 h-5 text-slate-400" />
+              </div>
+              <div className="text-sm font-extrabold text-[#0C1B3A]">
+                Nil — No live {activeCategoryMeta.label} data found
+              </div>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                No records are currently synced for {activeCategoryMeta.shortTitle}. Click{" "}
+                <span className="font-bold text-slate-700">Sync Now</span> to re-check live Supabase/CMS tables or connect a new source.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
                   <tr>
-                    <td colSpan={9} className="px-5 py-8 text-center text-slate-500 font-semibold">
-                      No {activeCategoryMeta.label} sources match your current filter.
-                    </td>
+                    <th className="px-5 py-2.5">Source &amp; Endpoint</th>
+                    <th className="px-3 py-2.5">Type</th>
+                    <th className="px-3 py-2.5">Linked Setup Module</th>
+                    <th className="px-3 py-2.5 text-right">{activeCategoryMeta.unitLabel}</th>
+                    <th className="px-3 py-2.5">Volume / Metric</th>
+                    <th className="px-3 py-2.5">Owner</th>
+                    <th className="px-3 py-2.5">Status</th>
+                    <th className="px-3 py-2.5">Last Synced</th>
+                    <th className="px-5 py-2.5 text-right">Action</th>
                   </tr>
-                ) : (
-                  activeItems.map((item) => {
-                    const targetStep = MODULE_TO_STEP_KEY[item.linkedModule];
-                    return (
-                      <tr key={item.id} className="hover:bg-blue-50/40">
-                        <td className="px-5 py-3">
-                          <div className="font-bold text-[#0C1B3A]">{item.name}</div>
-                          <div className="text-[10px] font-mono text-slate-400 truncate max-w-[260px]">
-                            {item.endpointOrPath}
-                          </div>
-                        </td>
-                        <td className="px-3 py-3">
-                          <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold text-[11px] whitespace-nowrap">
-                            {item.subType}
-                          </span>
-                        </td>
-                        <td className="px-3 py-3">
-                          {targetStep && onJumpToStep ? (
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {activeItems.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="px-5 py-8 text-center text-slate-500 font-semibold">
+                        No {activeCategoryMeta.label} sources match your filter.
+                      </td>
+                    </tr>
+                  ) : (
+                    activeItems.map((item) => {
+                      const targetStep = MODULE_TO_STEP_KEY[item.linkedModule];
+                      return (
+                        <tr key={item.id} className="hover:bg-blue-50/40">
+                          <td className="px-5 py-3">
+                            <div className="font-bold text-[#0C1B3A]">{item.name}</div>
+                            <div className="text-[10px] font-mono text-slate-400 truncate max-w-[260px]">
+                              {item.endpointOrPath}
+                            </div>
+                          </td>
+                          <td className="px-3 py-3">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold text-[11px] whitespace-nowrap">
+                              {item.subType}
+                            </span>
+                          </td>
+                          <td className="px-3 py-3">
+                            {targetStep && onJumpToStep ? (
+                              <button
+                                type="button"
+                                onClick={() => onJumpToStep(targetStep)}
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2457D6] hover:text-[#0C2D9C] hover:underline whitespace-nowrap"
+                              >
+                                <span>{item.linkedModule}</span>
+                                <ArrowUpRight className="w-3 h-3" />
+                              </button>
+                            ) : (
+                              <span className="text-slate-600 font-medium">{item.linkedModule}</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-3 text-right font-extrabold text-[#0C1B3A] tabular-nums">
+                            {item.recordsCount.toLocaleString("en-IN")}
+                          </td>
+                          <td className="px-3 py-3 text-slate-600 font-medium whitespace-nowrap">
+                            {item.volumeLabel}
+                          </td>
+                          <td className="px-3 py-3 text-slate-700 font-semibold whitespace-nowrap">
+                            {item.owner}
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap">
+                            <StatusBadge status={item.status} />
+                          </td>
+                          <td className="px-3 py-3 text-slate-500 text-[11px] whitespace-nowrap">
+                            {item.lastSynced}
+                          </td>
+                          <td className="px-5 py-3 text-right whitespace-nowrap">
                             <button
                               type="button"
-                              onClick={() => onJumpToStep(targetStep)}
-                              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2457D6] hover:text-[#0C2D9C] hover:underline whitespace-nowrap"
+                              onClick={() => handleToggleItemStatus(selectedKey, item.id)}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
+                                item.status === "Paused"
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                                  : "bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:text-[#0C1B3A]"
+                              }`}
                             >
-                              <span>{item.linkedModule}</span>
-                              <ArrowUpRight className="w-3 h-3" />
+                              {item.status === "Paused" ? "Resume" : "Pause"}
                             </button>
-                          ) : (
-                            <span className="text-slate-600 font-medium">{item.linkedModule}</span>
-                          )}
-                        </td>
-                        <td className="px-3 py-3 text-right font-extrabold text-[#0C1B3A] tabular-nums">
-                          {item.recordsCount.toLocaleString("en-IN")}
-                        </td>
-                        <td className="px-3 py-3 text-slate-600 font-medium whitespace-nowrap">
-                          {item.volumeLabel}
-                        </td>
-                        <td className="px-3 py-3 text-slate-700 font-semibold whitespace-nowrap">
-                          {item.owner}
-                        </td>
-                        <td className="px-3 py-3 whitespace-nowrap">
-                          <StatusBadge status={item.status} />
-                        </td>
-                        <td className="px-3 py-3 text-slate-500 text-[11px] whitespace-nowrap">
-                          {item.lastSynced}
-                        </td>
-                        <td className="px-5 py-3 text-right whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleItemStatus(selectedKey, item.id)}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
-                              item.status === "Paused"
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
-                                : "bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:text-[#0C1B3A]"
-                            }`}
-                          >
-                            {item.status === "Paused" ? "Resume" : "Pause"}
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
     </section>

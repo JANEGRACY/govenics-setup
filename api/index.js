@@ -7,6 +7,7 @@ import authSessions from "./_handlers/auth/sessions.js";
 import authExchangeCode from "./_handlers/auth/exchange-code.js";
 import authHandoff from "./_handlers/auth/handoff.js";
 import organizationSetup from "./_handlers/setup/organization-setup.js";
+import setupDataSources from "./_handlers/setup/data-sources.js";
 
 const exactRoutes = {
   "/api/auth/me": authMe,
@@ -16,6 +17,7 @@ const exactRoutes = {
   "/api/auth/handoff": authHandoff,
   "/api/setup/state": organizationSetup,
   "/api/setup/activate-discovery": organizationSetup,
+  "/api/setup/data-sources": setupDataSources,
 };
 
 export default async function handler(req, res) {
