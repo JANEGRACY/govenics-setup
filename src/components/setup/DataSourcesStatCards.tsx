@@ -306,10 +306,7 @@ export function DataSourcesStatCards({
           const Icon = CATEGORY_ICONS[cat.key];
           const items = dataSources[cat.key] || [];
           const totalRecords = items.reduce((sum, i) => sum + (i.recordsCount || 0), 0);
-          const liveCount = items.filter(
-            (i) => i.status === "Connected" || i.status === "Syncing"
-          ).length;
-          const isNil = !loading && items.length === 0;
+          const isNil = !loading && (items.length === 0 || totalRecords === 0);
           const isSelected = selectedKey === cat.key;
 
           return (
@@ -348,9 +345,9 @@ export function DataSourcesStatCards({
                     Nil
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    {liveCount}/{items.length}
+                    Live
                   </span>
                 )}
               </div>
@@ -380,7 +377,11 @@ export function DataSourcesStatCards({
                     {cat.label}
                   </span>
                   <span className="text-[10px] font-semibold text-slate-400 truncate">
-                    {loading ? "syncing" : items.length === 0 ? "0 sources" : `${items.length} ${items.length === 1 ? "source" : "sources"}`}
+                    {loading
+                      ? "syncing"
+                      : isNil
+                        ? "Nil"
+                        : `${items.length} ${cat.groupNoun}`}
                   </span>
                 </div>
               </div>
@@ -478,20 +479,23 @@ export function DataSourcesStatCards({
           <div className="px-5 py-3 bg-slate-50/70 border-b border-slate-200/70 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
               {DATA_SOURCE_CATEGORIES.map((cat) => {
-                const count = (dataSources[cat.key] || []).length;
+                const total = (dataSources[cat.key] || []).reduce(
+                  (sum, i) => sum + (i.recordsCount || 0),
+                  0
+                );
                 const active = cat.key === selectedKey;
                 return (
                   <button
                     key={cat.key}
                     type="button"
                     onClick={() => handleSelectCard(cat.key)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all tabular-nums ${
                       active
                         ? "bg-[#102D78] text-white shadow-2xs"
                         : "bg-white text-slate-600 border border-slate-200 hover:border-[#2457D6] hover:text-[#102D78]"
                     }`}
                   >
-                    {cat.label} ({count === 0 ? "Nil" : count})
+                    {cat.label} ({total === 0 ? "Nil" : formatCompact(total)})
                   </button>
                 );
               })}

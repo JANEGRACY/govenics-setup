@@ -98,20 +98,14 @@ export default async function handler(req, res) {
     const supabaseDashboardUrl = getSupabaseDashboardUrl();
     const { apiUrl: wpApiUrl, siteUrl: wpSiteUrl, headers: wpHeaders } = getWpHeaders();
 
-    // ── Real Supabase Tables ────────────────────────────────────────────────
+    // ── Necessary Organization & Compliance Setup Supabase Tables Only ──────
     const DB_TABLES = [
       { table: "registrations", name: "Organization Registrations", subType: "Supabase PostgreSQL" },
-      { table: "traffic_analytics", name: "Portal Traffic Analytics", subType: "Supabase PostgreSQL" },
-      { table: "leads", name: "Enterprise Leads", subType: "Supabase PostgreSQL" },
-      { table: "consultation_requests", name: "Consultation Requests", subType: "Supabase PostgreSQL" },
       { table: "org_setup_profiles", name: "Organization Setup Profiles", subType: "Supabase PostgreSQL" },
       { table: "org_discovered_obligations", name: "Discovered Compliance Obligations", subType: "Supabase PostgreSQL" },
       { table: "healthcare_facility_implementations", name: "Healthcare Facility Implementations", subType: "Supabase PostgreSQL" },
       { table: "compliance_periodicity_rules", name: "Compliance Periodicity Rules", subType: "Supabase PostgreSQL" },
-      { table: "automation_jobs", name: "Automation Jobs", subType: "Supabase PostgreSQL" },
-      { table: "automation_execution_logs", name: "Automation Execution Logs", subType: "Audit Log Store" },
-      { table: "agent_execution_logs", name: "AI Agent Execution Logs", subType: "Audit Log Store" },
-      { table: "sync_jobs", name: "Data Sync Jobs", subType: "Audit Log Store" },
+      { table: "automation_jobs", name: "Compliance Automation Jobs", subType: "Supabase PostgreSQL" },
     ];
 
     const DOC_TABLES = [
@@ -194,13 +188,7 @@ export default async function handler(req, res) {
       const s = fallbackAnalyticsRes.data.summary;
       supabaseConnected = true;
       const summaryRows = [
-        { key: "traffic_analytics", name: "Portal Traffic Analytics", count: Number(s.totalVisitors || 0) },
         { key: "registrations", name: "Organization Registrations", count: Number(s.registrations || 0) },
-        { key: "leads", name: "Enterprise Leads", count: Number(s.totalLeads || 0) },
-        { key: "behavior_metrics", name: "Behavioral Events", count: Number(s.behavioralEvents || 0) },
-        { key: "strategy_sessions", name: "Strategy Sessions", count: Number(s.strategySessions || 0) },
-        { key: "chatbot_leads", name: "AI Chatbot Leads", count: Number(s.chatbotLeads || 0) },
-        { key: "consultation_requests", name: "Consultation Requests", count: Number(s.consultationRequests || 0) },
       ];
       dbItems = summaryRows
         .filter((r) => r.count > 0)

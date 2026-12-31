@@ -35,6 +35,7 @@ export interface DataSourceCategoryMeta {
   shortTitle: string;
   tagline: string;
   unitLabel: string;
+  groupNoun: string;
   accentFrom: string;
   accentTo: string;
   badgeBg: string;
@@ -52,6 +53,7 @@ export const DATA_SOURCE_CATEGORIES: DataSourceCategoryMeta[] = [
     shortTitle: "Databases (Supabase)",
     tagline: "Live Supabase PostgreSQL tables & operational records synced for compliance tracking",
     unitLabel: "Records",
+    groupNoun: "tables",
     accentFrom: "from-[#0C2D9C]",
     accentTo: "to-[#2563EB]",
     badgeBg: "bg-blue-50 border-blue-200",
@@ -67,6 +69,7 @@ export const DATA_SOURCE_CATEGORIES: DataSourceCategoryMeta[] = [
     shortTitle: "WordPress CMS Library",
     tagline: "Live published categories, regulatory articles, SOPs & pages synced from GOVENICS CMS",
     unitLabel: "Pages",
+    groupNoun: "categories",
     accentFrom: "from-indigo-700",
     accentTo: "to-violet-600",
     badgeBg: "bg-indigo-50 border-indigo-200",
@@ -82,6 +85,7 @@ export const DATA_SOURCE_CATEGORIES: DataSourceCategoryMeta[] = [
     shortTitle: "Statutory Docs & Files",
     tagline: "Live regulatory documents, generated compliance reports, CMS PDFs & Supabase storage vaults",
     unitLabel: "Files",
+    groupNoun: "documents",
     accentFrom: "from-amber-600",
     accentTo: "to-orange-500",
     badgeBg: "bg-amber-50 border-amber-200",
@@ -96,7 +100,8 @@ export const DATA_SOURCE_CATEGORIES: DataSourceCategoryMeta[] = [
     label: "Emails",
     shortTitle: "Compliance Emails",
     tagline: "Live configured email alert rules and notification dispatch logs from Supabase",
-    unitLabel: "Threads",
+    unitLabel: "Rules",
+    groupNoun: "rules",
     accentFrom: "from-rose-600",
     accentTo: "to-pink-600",
     badgeBg: "bg-rose-50 border-rose-200",
@@ -111,7 +116,8 @@ export const DATA_SOURCE_CATEGORIES: DataSourceCategoryMeta[] = [
     label: "Whatsapps",
     shortTitle: "WhatsApp Channels",
     tagline: "Live WhatsApp Business alert channels, escalation logs & field evidence intake",
-    unitLabel: "Messages",
+    unitLabel: "Channels",
+    groupNoun: "channels",
     accentFrom: "from-emerald-600",
     accentTo: "to-teal-600",
     badgeBg: "bg-emerald-50 border-emerald-200",
