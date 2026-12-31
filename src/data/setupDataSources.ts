@@ -17,7 +17,9 @@ export interface DataSourceItem {
   id: string;
   name: string;
   subType: string;
-  linkedModule: string;
+  linkedModule?: string;
+  externalUrl?: string;
+  linkLabel?: string;
   recordsCount: number;
   volumeLabel: string;
   owner: string;

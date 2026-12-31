@@ -32,6 +32,8 @@ import {
   Activity,
   Sparkles,
   Inbox,
+  Play,
+  ExternalLink,
 } from "lucide-react";
 
 interface Props {
@@ -153,7 +155,7 @@ export function DataSourcesStatCards({
       if (statusFilter !== "All" && item.status !== statusFilter) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        const hay = `${item.name} ${item.subType} ${item.linkedModule} ${item.owner} ${item.endpointOrPath}`.toLowerCase();
+        const hay = `${item.name} ${item.subType} ${item.linkedModule || ""} ${item.linkLabel || ""} ${item.owner} ${item.endpointOrPath}`.toLowerCase();
         return hay.includes(q);
       }
       return true;
@@ -202,17 +204,28 @@ export function DataSourcesStatCards({
     if (!selectedKey || !newName.trim() || !activeCategoryMeta) return;
 
     const parsedCount = Math.max(0, Number(newCount) || 0);
+    const trimmedEndpoint = newEndpoint.trim();
+    const isHttpUrl = /^https?:\/\//i.test(trimmedEndpoint);
     const created: DataSourceItem = {
       id: `${selectedKey}-${Date.now()}`,
       name: newName.trim(),
       subType: newSubType || activeCategoryMeta.defaultSubTypes[0],
       linkedModule: newLinkedModule,
+      externalUrl: isHttpUrl ? trimmedEndpoint : undefined,
+      linkLabel:
+        selectedKey === "videos"
+          ? "Watch Video"
+          : selectedKey === "cms"
+            ? "Open in CMS"
+            : selectedKey === "docs"
+              ? "Open Document"
+              : "Open Link",
       recordsCount: parsedCount,
       volumeLabel: `${parsedCount.toLocaleString("en-IN")} ${activeCategoryMeta.unitLabel.toLowerCase()}`,
       owner: newOwner.trim() || "Compliance Admin",
       status: "Connected",
       lastSynced: "Just added",
-      endpointOrPath: newEndpoint.trim() || `/${selectedKey}/${newName.trim().toLowerCase().replace(/\s+/g, "-")}`,
+      endpointOrPath: trimmedEndpoint || `/${selectedKey}/${newName.trim().toLowerCase().replace(/\s+/g, "-")}`,
     };
 
     const nextMap: SetupDataSourcesMap = {
@@ -647,7 +660,7 @@ export function DataSourcesStatCards({
                   <tr>
                     <th className="px-5 py-2.5">Source &amp; Endpoint</th>
                     <th className="px-3 py-2.5">Type</th>
-                    <th className="px-3 py-2.5">Linked Setup Module</th>
+                    <th className="px-3 py-2.5">Direct Link</th>
                     <th className="px-3 py-2.5 text-right">{activeCategoryMeta.unitLabel}</th>
                     <th className="px-3 py-2.5">Volume / Metric</th>
                     <th className="px-3 py-2.5">Owner</th>
@@ -665,14 +678,39 @@ export function DataSourcesStatCards({
                     </tr>
                   ) : (
                     activeItems.map((item) => {
-                      const targetStep = MODULE_TO_STEP_KEY[item.linkedModule];
+                      const directHref =
+                        item.externalUrl ||
+                        (/^https?:\/\//i.test(item.endpointOrPath) ? item.endpointOrPath : "");
+                      const isVideo = selectedKey === "videos";
+                      const targetStep = item.linkedModule ? MODULE_TO_STEP_KEY[item.linkedModule] : undefined;
+                      const label =
+                        item.linkLabel ||
+                        (isVideo
+                          ? "Watch Video"
+                          : selectedKey === "cms"
+                            ? "Open in CMS"
+                            : selectedKey === "docs"
+                              ? "Open Document"
+                              : "Open Link");
+
                       return (
                         <tr key={item.id} className="hover:bg-blue-50/40">
                           <td className="px-5 py-3">
                             <div className="font-bold text-[#0C1B3A]">{item.name}</div>
-                            <div className="text-[10px] font-mono text-slate-400 truncate max-w-[260px]">
-                              {item.endpointOrPath}
-                            </div>
+                            {directHref ? (
+                              <a
+                                href={directHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[10px] font-mono text-slate-400 hover:text-[#2457D6] hover:underline truncate block max-w-[280px]"
+                              >
+                                {item.endpointOrPath}
+                              </a>
+                            ) : (
+                              <div className="text-[10px] font-mono text-slate-400 truncate max-w-[280px]">
+                                {item.endpointOrPath}
+                              </div>
+                            )}
                           </td>
                           <td className="px-3 py-3">
                             <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold text-[11px] whitespace-nowrap">
@@ -680,7 +718,25 @@ export function DataSourcesStatCards({
                             </span>
                           </td>
                           <td className="px-3 py-3">
-                            {targetStep && onJumpToStep ? (
+                            {directHref ? (
+                              <a
+                                href={directHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap ${
+                                  isVideo
+                                    ? "bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100"
+                                    : "bg-[#EAF1FF] text-[#102D78] border border-blue-200 hover:bg-blue-100"
+                                }`}
+                              >
+                                {isVideo ? (
+                                  <Play className="w-3 h-3 fill-current" />
+                                ) : (
+                                  <ExternalLink className="w-3 h-3" />
+                                )}
+                                <span>{label}</span>
+                              </a>
+                            ) : targetStep && onJumpToStep ? (
                               <button
                                 type="button"
                                 onClick={() => onJumpToStep(targetStep)}
@@ -690,7 +746,7 @@ export function DataSourcesStatCards({
                                 <ArrowUpRight className="w-3 h-3" />
                               </button>
                             ) : (
-                              <span className="text-slate-600 font-medium">{item.linkedModule}</span>
+                              <span className="text-slate-400 font-medium">—</span>
                             )}
                           </td>
                           <td className="px-3 py-3 text-right font-extrabold text-[#0C1B3A] tabular-nums">
