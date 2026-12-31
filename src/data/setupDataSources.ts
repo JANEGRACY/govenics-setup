@@ -6,7 +6,6 @@
 export type DataSourceCategoryKey =
   | "db"
   | "cms"
-  | "videos"
   | "docs"
   | "emails"
   | "whatsapps";
@@ -78,21 +77,6 @@ export const DATA_SOURCE_CATEGORIES: DataSourceCategoryMeta[] = [
     defaultSubTypes: ["WordPress CMS Category", "WordPress Pages", "Policy Portal", "SOP Knowledge Base"],
   },
   {
-    key: "videos",
-    label: "Videos",
-    shortTitle: "Training & Audit Videos",
-    tagline: "Live video media synced from CMS media library and compliance storage buckets",
-    unitLabel: "Videos",
-    accentFrom: "from-sky-700",
-    accentTo: "to-cyan-600",
-    badgeBg: "bg-sky-50 border-sky-200",
-    badgeText: "text-sky-800",
-    iconBg: "bg-sky-50",
-    iconColor: "text-sky-600",
-    ringColor: "ring-sky-600",
-    defaultSubTypes: ["CMS Video", "Safety Training", "Facility Walkthrough", "SOP Tutorial"],
-  },
-  {
     key: "docs",
     label: "Docs",
     shortTitle: "Statutory Docs & Files",
@@ -143,7 +127,6 @@ export function buildEmptyDataSources(): SetupDataSourcesMap {
   return {
     db: [],
     cms: [],
-    videos: [],
     docs: [],
     emails: [],
     whatsapps: [],

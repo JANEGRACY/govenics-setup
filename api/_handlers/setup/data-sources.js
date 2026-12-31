@@ -146,7 +146,6 @@ export default async function handler(req, res) {
       waCounts,
       wpCategoriesRes,
       wpPagesRes,
-      wpVideosRes,
       wpPdfsRes,
       storageBuckets,
       fallbackAnalyticsRes,
@@ -165,7 +164,6 @@ export default async function handler(req, res) {
         : Promise.resolve([]),
       fetchJsonWithTimeout(`${wpApiUrl}/categories?per_page=100`, wpHeaders),
       fetchJsonWithTimeout(`${wpApiUrl}/pages?per_page=1`, wpHeaders),
-      fetchJsonWithTimeout(`${wpApiUrl}/media?media_type=video&per_page=50`, wpHeaders),
       fetchJsonWithTimeout(`${wpApiUrl}/media?mime_type=application/pdf&per_page=50`, wpHeaders),
       sb
         ? sb.storage
@@ -262,29 +260,7 @@ export default async function handler(req, res) {
       });
     }
 
-    // ── 3. Videos Items (Direct Video Links) ────────────────────────────────
-    const videoItems = [];
-    if (wpVideosRes.ok && Array.isArray(wpVideosRes.data) && wpVideosRes.data.length > 0) {
-      for (const media of wpVideosRes.data) {
-        const directVideoUrl = media.source_url || media.link || `${wpSiteUrl}/?attachment_id=${media.id}`;
-        const rawTitle = decodeHtmlEntities(media.title?.rendered || media.slug || `Video #${media.id}`);
-        videoItems.push({
-          id: `wp-vid-${media.id}`,
-          name: rawTitle,
-          subType: media.mime_type || "video/mp4",
-          externalUrl: directVideoUrl,
-          linkLabel: "Watch Video",
-          recordsCount: 1,
-          volumeLabel: media.media_details?.length_formatted || "Video clip",
-          owner: "WordPress Media",
-          status: "Connected",
-          lastSynced: nowLabel,
-          endpointOrPath: directVideoUrl,
-        });
-      }
-    }
-
-    // ── 4. Docs Items (Supabase Docs + Direct CMS PDF Links) ────────────────
+    // ── 3. Docs Items (Supabase Docs + Direct CMS PDF Links) ────────────────
     const docItems = docCounts
       .filter((t) => typeof t.count === "number" && t.count > 0)
       .map((t) => ({
@@ -387,7 +363,6 @@ export default async function handler(req, res) {
       dataSources: {
         db: dbItems,
         cms: cmsItems,
-        videos: videoItems,
         docs: docItems,
         emails: emailItems,
         whatsapps: whatsappItems,

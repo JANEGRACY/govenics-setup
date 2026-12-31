@@ -15,7 +15,6 @@ import type { SetupStepKey } from "@/hooks/useOrganizationSetup";
 import {
   Database,
   Layers,
-  Video,
   FileText,
   Mail,
   MessageCircle,
@@ -32,7 +31,6 @@ import {
   Activity,
   Sparkles,
   Inbox,
-  Play,
   ExternalLink,
 } from "lucide-react";
 
@@ -48,7 +46,6 @@ interface Props {
 const CATEGORY_ICONS: Record<DataSourceCategoryKey, any> = {
   db: Database,
   cms: Layers,
-  videos: Video,
   docs: FileText,
   emails: Mail,
   whatsapps: MessageCircle,
@@ -213,13 +210,11 @@ export function DataSourcesStatCards({
       linkedModule: newLinkedModule,
       externalUrl: isHttpUrl ? trimmedEndpoint : undefined,
       linkLabel:
-        selectedKey === "videos"
-          ? "Watch Video"
-          : selectedKey === "cms"
-            ? "Open in CMS"
-            : selectedKey === "docs"
-              ? "Open Document"
-              : "Open Link",
+        selectedKey === "cms"
+          ? "Open in CMS"
+          : selectedKey === "docs"
+            ? "Open Document"
+            : "Open Link",
       recordsCount: parsedCount,
       volumeLabel: `${parsedCount.toLocaleString("en-IN")} ${activeCategoryMeta.unitLabel.toLowerCase()}`,
       owner: newOwner.trim() || "Compliance Admin",
@@ -305,8 +300,8 @@ export function DataSourcesStatCards({
         </div>
       </div>
 
-      {/* 6 Stat Cards Grid: DB, CMS, Videos, Docs, Emails, Whatsapps */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
+      {/* 5 Stat Cards Grid: DB, CMS, Docs, Emails, Whatsapps */}
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3.5">
         {DATA_SOURCE_CATEGORIES.map((cat) => {
           const Icon = CATEGORY_ICONS[cat.key];
           const items = dataSources[cat.key] || [];
@@ -681,17 +676,14 @@ export function DataSourcesStatCards({
                       const directHref =
                         item.externalUrl ||
                         (/^https?:\/\//i.test(item.endpointOrPath) ? item.endpointOrPath : "");
-                      const isVideo = selectedKey === "videos";
                       const targetStep = item.linkedModule ? MODULE_TO_STEP_KEY[item.linkedModule] : undefined;
                       const label =
                         item.linkLabel ||
-                        (isVideo
-                          ? "Watch Video"
-                          : selectedKey === "cms"
-                            ? "Open in CMS"
-                            : selectedKey === "docs"
-                              ? "Open Document"
-                              : "Open Link");
+                        (selectedKey === "cms"
+                          ? "Open in CMS"
+                          : selectedKey === "docs"
+                            ? "Open Document"
+                            : "Open Link");
 
                       return (
                         <tr key={item.id} className="hover:bg-blue-50/40">
@@ -723,17 +715,9 @@ export function DataSourcesStatCards({
                                 href={directHref}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap ${
-                                  isVideo
-                                    ? "bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100"
-                                    : "bg-[#EAF1FF] text-[#102D78] border border-blue-200 hover:bg-blue-100"
-                                }`}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap bg-[#EAF1FF] text-[#102D78] border border-blue-200 hover:bg-blue-100"
                               >
-                                {isVideo ? (
-                                  <Play className="w-3 h-3 fill-current" />
-                                ) : (
-                                  <ExternalLink className="w-3 h-3" />
-                                )}
+                                <ExternalLink className="w-3 h-3" />
                                 <span>{label}</span>
                               </a>
                             ) : targetStep && onJumpToStep ? (

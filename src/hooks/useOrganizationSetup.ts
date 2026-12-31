@@ -348,7 +348,6 @@ export function useOrganizationSetup() {
           setLiveDataSources({
             db: Array.isArray(json.dataSources.db) ? json.dataSources.db : empty.db,
             cms: Array.isArray(json.dataSources.cms) ? json.dataSources.cms : empty.cms,
-            videos: Array.isArray(json.dataSources.videos) ? json.dataSources.videos : empty.videos,
             docs: Array.isArray(json.dataSources.docs) ? json.dataSources.docs : empty.docs,
             emails: Array.isArray(json.dataSources.emails) ? json.dataSources.emails : empty.emails,
             whatsapps: Array.isArray(json.dataSources.whatsapps) ? json.dataSources.whatsapps : empty.whatsapps,
