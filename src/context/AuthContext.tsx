@@ -199,19 +199,35 @@ async function apiFetch<T = any>(
 
 // ─── Provider ─────────────────────────────────────────────────────────────────
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [company, setCompany] = useState<CompanyProfile | null>(null);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [token, setToken] = useState<string | null>(() => getStoredToken());
-  const [tokenExpiresAt, setTokenExpiresAt] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem(JWT_EXPIRY_KEY);
-    } catch {
-      return null;
+  const initialBootstrap = React.useMemo(() => {
+    const handoff = readHandoffHash();
+    if (handoff) {
+      if (handoff.token) {
+        const exp = handoff.expiresAt || new Date(Date.now() + 1800 * 1000).toISOString();
+        setStoredToken(handoff.token, exp);
+      }
+      if (handoff.user || handoff.company) {
+        saveCachedContext(handoff.user || null, handoff.company || null);
+      }
+      return {
+        user: handoff.user || null,
+        company: handoff.company || null,
+        token: handoff.token || getStoredToken(),
+        expiresAt: handoff.expiresAt || (() => {
+          try { return localStorage.getItem(JWT_EXPIRY_KEY); } catch { return null; }
+        })(),
+      };
     }
-  });
-  const [remainingMinutes, setRemainingMinutes] = useState<number | null>(null);
+    const cached = readCachedContext();
+    return {
+      user: cached.user,
+      company: cached.company,
+      token: getStoredToken(),
+      expiresAt: (() => {
+        try { return localStorage.getItem(JWT_EXPIRY_KEY); } catch { return null; }
+      })(),
+    };
+  }, []);
 
   const enrich = (u: UserProfile, c?: CompanyProfile | null): UserProfile => ({
     ...u,
@@ -221,14 +237,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     designation: u.designation || "",
   });
 
+  const [user, setUser] = useState<UserProfile | null>(() =>
+    initialBootstrap.user ? enrich(initialBootstrap.user, initialBootstrap.company) : null
+  );
+  const [company, setCompany] = useState<CompanyProfile | null>(() => initialBootstrap.company);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => Boolean(initialBootstrap.user));
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [token, setToken] = useState<string | null>(() => initialBootstrap.token);
+  const [tokenExpiresAt, setTokenExpiresAt] = useState<string | null>(() => initialBootstrap.expiresAt);
+  const [remainingMinutes, setRemainingMinutes] = useState<number | null>(null);
+
   const refreshUser = useCallback(async () => {
     const { data, status } = await apiFetch<{ success: boolean; user: UserProfile; company: CompanyProfile }>("/auth/me");
     if (data?.success && data.user) {
-      const enriched = enrich(data.user, data.company);
+      const cached = readCachedContext();
+      const mergedUser: UserProfile = {
+        ...cached.user,
+        ...data.user,
+        designation: data.user.designation || cached.user?.designation || "",
+        industry: data.user.industry || cached.user?.industry || "",
+      };
+      const mergedCompany: CompanyProfile | null = data.company
+        ? {
+            ...(cached.company || ({} as CompanyProfile)),
+            ...data.company,
+            industrySector: data.company.industrySector || cached.company?.industrySector || "",
+            subIndustry: data.company.subIndustry || cached.company?.subIndustry || "",
+          }
+        : cached.company || null;
+      const enriched = enrich(mergedUser, mergedCompany);
       setUser(enriched);
-      setCompany(data.company || null);
+      setCompany(mergedCompany);
       setIsAuthenticated(true);
-      saveCachedContext(enriched, data.company || null);
+      saveCachedContext(enriched, mergedCompany);
     } else if (status === 401) {
       const cached = readCachedContext();
       if (cached.user) {
@@ -246,31 +287,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
-  // Hydrate direct Compliance Portal handoff hash or cached session, then sync with /api/auth/me
+  // Sync with /api/auth/me after synchronous handoff/cache bootstrap
   useEffect(() => {
-    const handoff = readHandoffHash();
-    if (handoff) {
-      if (handoff.token) {
-        const exp = handoff.expiresAt || new Date(Date.now() + 1800 * 1000).toISOString();
-        setStoredToken(handoff.token, exp);
-        setToken(handoff.token);
-        setTokenExpiresAt(exp);
-      }
-      if (handoff.user) {
-        const enriched = enrich(handoff.user, handoff.company || null);
-        setUser(enriched);
-        setCompany(handoff.company || null);
-        setIsAuthenticated(true);
-        saveCachedContext(enriched, handoff.company || null);
-      }
-    } else {
-      const cached = readCachedContext();
-      if (cached.user) {
-        setUser(enrich(cached.user, cached.company));
-        setCompany(cached.company || null);
-        setIsAuthenticated(true);
-      }
-    }
     refreshUser().finally(() => setIsLoading(false));
   }, [refreshUser]);
 

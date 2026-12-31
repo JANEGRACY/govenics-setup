@@ -285,7 +285,14 @@ export function useOrganizationSetup() {
         state: stateName,
         city: cityName,
         industryMode,
-        industrySector: company?.industrySector || (isHc ? "Healthcare & Pharmaceuticals" : "Manufacturing & Industrial"),
+        industrySector:
+          company?.industrySector ||
+          user?.industry ||
+          (isHc
+            ? "Healthcare & Pharmaceuticals"
+            : industryMode === "factory"
+              ? "Manufacturing & Industrial"
+              : "Enterprise & Corporate Services"),
         subIndustry: company?.subIndustry || "",
         facilityClassification: isHc ? defaultFacilityKey : "",
         employeeCount: Number(company?.employeeCount) || 100,
@@ -325,26 +332,80 @@ export function useOrganizationSetup() {
   const [saving, setSaving] = useState<boolean>(false);
   const [lastSavedMsg, setLastSavedMsg] = useState<string | null>(null);
 
-const LOCAL_SETUP_STORAGE_KEY = "govenics_org_setup_state";
+  const storageScopeKey = useMemo(() => {
+    const id = company?.companyId || user?.companyId || user?.userId || "default";
+    return `govenics_org_setup_state:${id}:${industryMode}`;
+  }, [company?.companyId, user?.companyId, user?.userId, industryMode]);
 
-function loadLocalSetupState(): Partial<OrganizationSetupState> | null {
-  try {
-    const raw = localStorage.getItem(LOCAL_SETUP_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
+  const loadLocalSetupState = useCallback((): Partial<OrganizationSetupState> | null => {
+    try {
+      const raw = localStorage.getItem(storageScopeKey);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }, [storageScopeKey]);
 
-function saveLocalSetupState(nextState: OrganizationSetupState): void {
-  try {
-    localStorage.setItem(LOCAL_SETUP_STORAGE_KEY, JSON.stringify(nextState));
-  } catch {
-    /* ignore */
-  }
-}
+  const saveLocalSetupState = useCallback(
+    (nextState: OrganizationSetupState): void => {
+      try {
+        localStorage.setItem(storageScopeKey, JSON.stringify(nextState));
+      } catch {
+        /* ignore */
+      }
+    },
+    [storageScopeKey]
+  );
 
-  // Load persisted setup state on mount
+  // Merge persisted setup state while keeping industry-specific defaults aligned with active user/company role
+  const mergeWithIndustryDefaults = useCallback(
+    (
+      defaults: OrganizationSetupState,
+      saved: Partial<OrganizationSetupState>
+    ): OrganizationSetupState => {
+      const savedMode = saved.orgConfig?.industryMode;
+      const modeMatches = !savedMode || savedMode === defaults.orgConfig.industryMode;
+
+      if (!modeMatches) {
+        return {
+          ...defaults,
+          orgConfig: {
+            ...defaults.orgConfig,
+            legalName: saved.orgConfig?.legalName || defaults.orgConfig.legalName,
+            tradeName: saved.orgConfig?.tradeName || defaults.orgConfig.tradeName,
+            cinOrRegNo: saved.orgConfig?.cinOrRegNo || defaults.orgConfig.cinOrRegNo,
+            panNumber: saved.orgConfig?.panNumber || defaults.orgConfig.panNumber,
+            gstinPrimary: saved.orgConfig?.gstinPrimary || defaults.orgConfig.gstinPrimary,
+            officialWebsite: saved.orgConfig?.officialWebsite || defaults.orgConfig.officialWebsite,
+            country: saved.orgConfig?.country || defaults.orgConfig.country,
+            state: saved.orgConfig?.state || defaults.orgConfig.state,
+            city: saved.orgConfig?.city || defaults.orgConfig.city,
+          },
+          notifications: { ...defaults.notifications, ...(saved.notifications || {}) },
+        };
+      }
+
+      return {
+        ...defaults,
+        ...saved,
+        orgConfig: {
+          ...defaults.orgConfig,
+          ...(saved.orgConfig || {}),
+          industryMode: defaults.orgConfig.industryMode,
+          industrySector:
+            company?.industrySector ||
+            user?.industry ||
+            saved.orgConfig?.industrySector ||
+            defaults.orgConfig.industrySector,
+        },
+        notifications: { ...defaults.notifications, ...(saved.notifications || {}) },
+        dataSources: { ...defaults.dataSources, ...(saved.dataSources || {}) },
+      };
+    },
+    [company?.industrySector, user?.industry]
+  );
+
+  // Load persisted setup state on mount or whenever active user/company/industry changes
   useEffect(() => {
     let active = true;
     const load = async () => {
@@ -358,13 +419,7 @@ function saveLocalSetupState(nextState: OrganizationSetupState): void {
           const json = await res.json().catch(() => null);
           if (active && json?.success && json.setupState) {
             const defaults = buildDefaultState();
-            const merged = {
-              ...defaults,
-              ...json.setupState,
-              orgConfig: { ...defaults.orgConfig, ...(json.setupState.orgConfig || {}) },
-              notifications: { ...defaults.notifications, ...(json.setupState.notifications || {}) },
-              dataSources: { ...defaults.dataSources, ...(json.setupState.dataSources || {}) },
-            };
+            const merged = mergeWithIndustryDefaults(defaults, json.setupState);
             setState(merged);
             saveLocalSetupState(merged);
             setLoading(false);
@@ -374,13 +429,7 @@ function saveLocalSetupState(nextState: OrganizationSetupState): void {
         const localSaved = loadLocalSetupState();
         if (active && localSaved) {
           const defaults = buildDefaultState();
-          setState({
-            ...defaults,
-            ...localSaved,
-            orgConfig: { ...defaults.orgConfig, ...(localSaved.orgConfig || {}) },
-            notifications: { ...defaults.notifications, ...(localSaved.notifications || {}) },
-            dataSources: { ...defaults.dataSources, ...(localSaved.dataSources || {}) },
-          });
+          setState(mergeWithIndustryDefaults(defaults, localSaved));
         } else if (active) {
           setState(buildDefaultState());
         }
@@ -392,7 +441,7 @@ function saveLocalSetupState(nextState: OrganizationSetupState): void {
     return () => {
       active = false;
     };
-  }, [buildDefaultState]);
+  }, [buildDefaultState, loadLocalSetupState, saveLocalSetupState, mergeWithIndustryDefaults]);
 
   // Compute real-time Setup Readiness across Modules 1–6
   const readinessChecks: ReadinessCheckItem[] = useMemo(() => {
@@ -547,7 +596,7 @@ function saveLocalSetupState(nextState: OrganizationSetupState): void {
         setSaving(false);
       }
     },
-    [readinessScore, refreshUser]
+    [readinessScore, refreshUser, saveLocalSetupState]
   );
 
   const activateDiscovery = useCallback(
@@ -580,7 +629,7 @@ function saveLocalSetupState(nextState: OrganizationSetupState): void {
         setSaving(false);
       }
     },
-    []
+    [saveLocalSetupState]
   );
 
   return {

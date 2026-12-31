@@ -19,6 +19,7 @@ import { SetupReadinessStep } from "@/components/setup/SetupReadinessStep";
 import { ComplianceDiscoveryStep } from "@/components/setup/ComplianceDiscoveryStep";
 import { DataSourcesStatCards } from "@/components/setup/DataSourcesStatCards";
 import type { SetupDataSourcesMap } from "@/data/setupDataSources";
+import { getIndustryModeBadgeLabel } from "@/data/healthcareComplianceCatalogue";
 import {
   Building2,
   Database,
@@ -143,9 +144,10 @@ export default function OrganizationSetupCentrePage() {
                   <span>Organization Setup Centre</span>
                   <span className="opacity-60">·</span>
                   <span>
-                    {industryMode === "healthcare"
-                      ? "Healthcare Mode"
-                      : "Manufacturing & Enterprise Mode"}
+                    {getIndustryModeBadgeLabel(
+                      industryMode,
+                      state.orgConfig.industrySector || user?.industry
+                    )}
                   </span>
                 </div>
 
@@ -165,9 +167,6 @@ export default function OrganizationSetupCentrePage() {
               <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
                 Organization Setup Centre
               </h1>
-              <p className="text-xs sm:text-sm text-blue-100/90 max-w-2xl leading-relaxed">
-                Guided 8-module governance setup to configure legal structure, facilities, operational processes, RACI ownership, escalation alerts, connected data channels, and automated Compliance Discovery.
-              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 shrink-0">

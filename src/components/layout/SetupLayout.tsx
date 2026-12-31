@@ -65,7 +65,7 @@ export function SetupLayout({ children }: SetupLayoutProps) {
               </span>
               <span>•</span>
               <span>
-                {company?.industrySector || "Enterprise GRC"} ({company?.country || "India"})
+                {company?.industrySector || user?.industry || "Enterprise GRC"} ({company?.country || user?.geoFootprint || "India"})
               </span>
             </div>
           </div>

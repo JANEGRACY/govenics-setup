@@ -3074,40 +3074,104 @@ export function getObligationsForFacility(
 }
 
 const HEALTHCARE_PATTERN =
-  /health|hospital|diagnostic|clinic|medical|nursing|pathology|radiology|doctor|healthcare/i;
+  /health|hospital|diagnostic|clinic|medical|nursing|pathology|radiology|doctor|healthcare|pharma|biomedical|nabh|nabl|physician|surgeon|dental|ayush|life\s*science|patient\s*care/i;
 const FACTORY_PATTERN =
   /manufactur|factory|firework|explosive|pyrotechnic|match|chemical|industrial|cement|textile|automotive|steel|plant/i;
 
 export function isHealthcareAccount(
-  company: { industryMode?: string; industrySector?: string; subIndustry?: string; companyName?: string } | null | undefined,
-  user?: { designation?: string; role?: string; companyName?: string } | null
+  company: {
+    industryMode?: string;
+    industrySector?: string;
+    subIndustry?: string;
+    companyName?: string;
+    businessOperations?: string[];
+  } | null | undefined,
+  user?: {
+    designation?: string;
+    role?: string;
+    companyName?: string;
+    industry?: string;
+    email?: string;
+  } | null
 ): boolean {
-  const companyText = `${company?.industrySector || ""} ${company?.subIndustry || ""} ${company?.companyName || ""} ${user?.companyName || ""}`;
-  if (FACTORY_PATTERN.test(companyText)) return false;
-  if (HEALTHCARE_PATTERN.test(`${companyText} ${user?.designation || ""} ${user?.role || ""}`)) {
+  if (String(company?.industryMode || "").toLowerCase() === "healthcare") return true;
+  const userRoleText = `${user?.designation || ""} ${user?.role || ""} ${user?.industry || ""}`;
+  if (HEALTHCARE_PATTERN.test(userRoleText)) return true;
+
+  const opsText = Array.isArray(company?.businessOperations)
+    ? company.businessOperations.join(" ")
+    : "";
+  const companyText = `${company?.industrySector || ""} ${company?.subIndustry || ""} ${company?.companyName || ""} ${user?.companyName || ""} ${opsText}`;
+  if (FACTORY_PATTERN.test(companyText) && !HEALTHCARE_PATTERN.test(companyText)) return false;
+  if (HEALTHCARE_PATTERN.test(`${companyText} ${user?.email || ""}`)) {
     return true;
   }
   return false;
 }
 
 export function isFactoryAccount(
-  company: { industryMode?: string; industrySector?: string; subIndustry?: string; companyName?: string } | null | undefined,
-  user?: { designation?: string; role?: string; companyName?: string } | null
+  company: {
+    industryMode?: string;
+    industrySector?: string;
+    subIndustry?: string;
+    companyName?: string;
+    businessOperations?: string[];
+  } | null | undefined,
+  user?: {
+    designation?: string;
+    role?: string;
+    companyName?: string;
+    industry?: string;
+  } | null
 ): boolean {
   if (String(company?.industryMode || "").toLowerCase() === "factory") return true;
-  const text = `${company?.industrySector || ""} ${company?.subIndustry || ""} ${company?.companyName || ""} ${user?.companyName || ""} ${user?.designation || ""}`;
+  const opsText = Array.isArray(company?.businessOperations)
+    ? company.businessOperations.join(" ")
+    : "";
+  const text = `${company?.industrySector || ""} ${company?.subIndustry || ""} ${company?.companyName || ""} ${user?.companyName || ""} ${user?.designation || ""} ${user?.industry || ""} ${opsText}`;
   return FACTORY_PATTERN.test(text);
 }
 
 export function detectIndustryMode(
-  company: { industryMode?: string; industrySector?: string; subIndustry?: string; companyName?: string } | null | undefined,
-  user?: { designation?: string; role?: string; companyName?: string } | null
+  company: {
+    industryMode?: string;
+    industrySector?: string;
+    subIndustry?: string;
+    companyName?: string;
+    businessOperations?: string[];
+  } | null | undefined,
+  user?: {
+    designation?: string;
+    role?: string;
+    companyName?: string;
+    industry?: string;
+    email?: string;
+  } | null
 ): "healthcare" | "factory" | "other" {
   if (isHealthcareAccount(company, user)) return "healthcare";
   if (isFactoryAccount(company, user)) return "factory";
   const explicit = String(company?.industryMode || "").toLowerCase();
   if (explicit === "factory") return "factory";
+  if (explicit === "healthcare") return "healthcare";
   return "other";
+}
+
+export function getIndustryModeBadgeLabel(
+  industryMode: "healthcare" | "factory" | "other",
+  industrySector?: string | null
+): string {
+  const sector = (industrySector || "").trim();
+  if (industryMode === "healthcare") {
+    return sector && HEALTHCARE_PATTERN.test(sector)
+      ? `${sector} Mode`
+      : "Healthcare & Clinical Mode";
+  }
+  if (industryMode === "factory") {
+    return sector && FACTORY_PATTERN.test(sector)
+      ? `${sector} Mode`
+      : "Manufacturing & Industrial Mode";
+  }
+  return sector ? `${sector} Mode` : "Enterprise Governance Mode";
 }
 
 export function normalizeFacilityKey(
