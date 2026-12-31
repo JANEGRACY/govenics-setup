@@ -40,7 +40,7 @@ export function SetupLayout({ children }: SetupLayoutProps) {
   return (
     <div className="min-h-screen flex flex-col bg-[#F3F6FB] text-[#0C1B3A]">
       {/* Executive Standalone Topbar */}
-      <header className="grc-topbar sticky top-0 z-30 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <header className="grc-topbar sticky top-0 z-40 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0C1B3A] via-[#102D78] to-[#2457D6] p-1.5 shadow-sm flex items-center justify-center shrink-0">
             <img
@@ -121,7 +121,7 @@ export function SetupLayout({ children }: SetupLayoutProps) {
       </header>
 
       {/* Main Content */}
-      <main className="grc-main flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+      <main className="grc-main flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1520px] w-full mx-auto">
         {children}
       </main>
     </div>

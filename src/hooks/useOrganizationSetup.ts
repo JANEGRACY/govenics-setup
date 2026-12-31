@@ -17,6 +17,10 @@ import {
   type HealthcareFacilityKey,
 } from "@/data/healthcareComplianceCatalogue";
 import { resolveIsoStandard } from "@/utils/isoResolver";
+import {
+  buildDefaultDataSources,
+  type SetupDataSourcesMap,
+} from "@/data/setupDataSources";
 
 export type SetupStepKey =
   | "organization"
@@ -147,6 +151,7 @@ export interface OrganizationSetupState {
   rolesRaci: RoleRaciItem[];
   keyPersons: KeyPersonItem[];
   notifications: NotificationRulesData;
+  dataSources: SetupDataSourcesMap;
   discoveredObligations: DiscoveredObligationItem[];
   signedOffAt?: string;
   signedOffBy?: string;
@@ -307,6 +312,10 @@ export function useOrganizationSetup() {
         escalationAfterDaysL3: 7,
         digestFrequency: "Weekly",
       },
+      dataSources: buildDefaultDataSources(
+        industryMode,
+        user?.fullName || "Primary Compliance Lead"
+      ),
       discoveredObligations: [],
     };
   }, [industryMode, company, user, activeFunctions, defaultFacilityKey]);
@@ -354,6 +363,7 @@ function saveLocalSetupState(nextState: OrganizationSetupState): void {
               ...json.setupState,
               orgConfig: { ...defaults.orgConfig, ...(json.setupState.orgConfig || {}) },
               notifications: { ...defaults.notifications, ...(json.setupState.notifications || {}) },
+              dataSources: { ...defaults.dataSources, ...(json.setupState.dataSources || {}) },
             };
             setState(merged);
             saveLocalSetupState(merged);
@@ -369,6 +379,7 @@ function saveLocalSetupState(nextState: OrganizationSetupState): void {
             ...localSaved,
             orgConfig: { ...defaults.orgConfig, ...(localSaved.orgConfig || {}) },
             notifications: { ...defaults.notifications, ...(localSaved.notifications || {}) },
+            dataSources: { ...defaults.dataSources, ...(localSaved.dataSources || {}) },
           });
         } else if (active) {
           setState(buildDefaultState());
