@@ -160,6 +160,7 @@ export function DataSourcesStatCards({
   }, [dataSources, selectedKey, statusFilter, searchQuery]);
 
   const handleSelectCard = (key: DataSourceCategoryKey) => {
+    if (key === "db") return;
     if (selectedKey === key) {
       setSelectedKey(null);
       setShowAddForm(false);
@@ -307,20 +308,19 @@ export function DataSourcesStatCards({
           const items = dataSources[cat.key] || [];
           const totalRecords = items.reduce((sum, i) => sum + (i.recordsCount || 0), 0);
           const isNil = !loading && (items.length === 0 || totalRecords === 0);
-          const isSelected = selectedKey === cat.key;
+          const isDrillable = cat.key !== "db";
+          const isSelected = isDrillable && selectedKey === cat.key;
 
-          return (
-            <button
-              key={cat.key}
-              type="button"
-              onClick={() => handleSelectCard(cat.key)}
-              aria-expanded={isSelected}
-              className={`group relative overflow-hidden text-left rounded-2xl bg-white p-4 border transition-all duration-200 ${
-                isSelected
-                  ? `border-transparent ring-2 ${cat.ringColor} shadow-md -translate-y-0.5`
-                  : "border-slate-200/90 hover:border-[#2457D6]/45 hover:shadow-md hover:-translate-y-0.5"
-              }`}
-            >
+          const cardClasses = `group relative overflow-hidden text-left rounded-2xl bg-white p-4 border transition-all duration-200 ${
+            isSelected
+              ? `border-transparent ring-2 ${cat.ringColor} shadow-md -translate-y-0.5`
+              : isDrillable
+                ? "border-slate-200/90 hover:border-[#2457D6]/45 hover:shadow-md hover:-translate-y-0.5 cursor-pointer"
+                : "border-slate-200/90 cursor-default"
+          }`;
+
+          const cardBody = (
+            <>
               {/* Top Gradient Accent Bar */}
               <div
                 className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${cat.accentFrom} ${cat.accentTo} ${
@@ -331,7 +331,9 @@ export function DataSourcesStatCards({
               {/* Icon + Live / Nil Status Pill */}
               <div className="flex items-center justify-between gap-2 pt-0.5">
                 <div
-                  className={`w-9 h-9 rounded-xl ${cat.iconBg} flex items-center justify-center shrink-0 transition-transform group-hover:scale-105`}
+                  className={`w-9 h-9 rounded-xl ${cat.iconBg} flex items-center justify-center shrink-0 ${
+                    isDrillable ? "transition-transform group-hover:scale-105" : ""
+                  }`}
                 >
                   <Icon className={`w-4 h-4 ${cat.iconColor}`} />
                 </div>
@@ -386,21 +388,49 @@ export function DataSourcesStatCards({
                 </div>
               </div>
 
-              {/* Footer Drill-Down Affordance */}
+              {/* Footer */}
               <div
                 className={`mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] font-bold transition-colors ${
-                  isSelected
-                    ? "text-[#2457D6]"
-                    : "text-slate-500 group-hover:text-[#2457D6]"
+                  !isDrillable
+                    ? "text-slate-400"
+                    : isSelected
+                      ? "text-[#2457D6]"
+                      : "text-slate-500 group-hover:text-[#2457D6]"
                 }`}
               >
-                <span className="truncate">{isSelected ? "Viewing details" : "Drill down"}</span>
-                {isSelected ? (
-                  <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                {isDrillable ? (
+                  <>
+                    <span className="truncate">{isSelected ? "Viewing details" : "Drill down"}</span>
+                    {isSelected ? (
+                      <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                  </>
                 ) : (
-                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Supabase Connected</span>
                 )}
               </div>
+            </>
+          );
+
+          if (!isDrillable) {
+            return (
+              <div key={cat.key} className={cardClasses}>
+                {cardBody}
+              </div>
+            );
+          }
+
+          return (
+            <button
+              key={cat.key}
+              type="button"
+              onClick={() => handleSelectCard(cat.key)}
+              aria-expanded={isSelected}
+              className={cardClasses}
+            >
+              {cardBody}
             </button>
           );
         })}
@@ -478,7 +508,7 @@ export function DataSourcesStatCards({
           {/* Quick Channel Switcher Tabs + Sub-KPI Strip */}
           <div className="px-5 py-3 bg-slate-50/70 border-b border-slate-200/70 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
-              {DATA_SOURCE_CATEGORIES.map((cat) => {
+              {DATA_SOURCE_CATEGORIES.filter((cat) => cat.key !== "db").map((cat) => {
                 const total = (dataSources[cat.key] || []).reduce(
                   (sum, i) => sum + (i.recordsCount || 0),
                   0
