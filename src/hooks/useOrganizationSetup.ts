@@ -219,9 +219,52 @@ function authHeaders(): Record<string, string> {
   return headers;
 }
 
+const INDUSTRY_OVERRIDE_KEY = "govenics_setup_industry_mode";
+
+function readSavedIndustryOverride(): "healthcare" | "factory" | "other" | null {
+  try {
+    const val = localStorage.getItem(INDUSTRY_OVERRIDE_KEY);
+    if (val === "healthcare" || val === "factory" || val === "other") return val;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function useOrganizationSetup() {
   const { company, user, refreshUser } = useAuth();
-  const industryMode = detectIndustryMode(company, user);
+  const detectedMode = detectIndustryMode(company, user);
+  const [manualIndustryMode, setManualIndustryMode] = useState<
+    "healthcare" | "factory" | "other" | null
+  >(() => readSavedIndustryOverride());
+
+  // When a new Compliance Portal session arrives with an explicit industry (healthcare/factory),
+  // clear any stale manual override so the Setup Centre always follows the logged-in account.
+  useEffect(() => {
+    if ((company?.industrySector || user?.industry || user?.designation) &&
+        (detectedMode === "healthcare" || detectedMode === "factory")) {
+      setManualIndustryMode(null);
+      try {
+        localStorage.removeItem(INDUSTRY_OVERRIDE_KEY);
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [company?.companyId, company?.industrySector, user?.userId, user?.industry, user?.designation, detectedMode]);
+
+  const industryMode: "healthcare" | "factory" | "other" = useMemo(() => {
+    return manualIndustryMode || detectedMode;
+  }, [manualIndustryMode, detectedMode]);
+
+  const changeIndustryMode = useCallback((mode: "healthcare" | "factory" | "other") => {
+    setManualIndustryMode(mode);
+    try {
+      localStorage.setItem(INDUSTRY_OVERRIDE_KEY, mode);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   const defaultFacilityKey = normalizeFacilityKey(company);
 
   const activeFunctions = useMemo(
@@ -734,6 +777,7 @@ export function useOrganizationSetup() {
     dataSourcesSyncedAt,
     refreshLiveDataSources,
     industryMode,
+    changeIndustryMode,
     activeFunctions,
     readinessChecks,
     readinessScore,

@@ -114,7 +114,9 @@ function readHandoffHash(): {
 
 function readCachedContext(): { user: UserProfile | null; company: CompanyProfile | null } {
   try {
-    const raw = sessionStorage.getItem(SESSION_CTX_KEY);
+    const raw =
+      sessionStorage.getItem(SESSION_CTX_KEY) ||
+      localStorage.getItem(SESSION_CTX_KEY);
     if (!raw) return { user: null, company: null };
     const parsed = JSON.parse(raw);
     return { user: parsed.user || null, company: parsed.company || null };
@@ -126,9 +128,12 @@ function readCachedContext(): { user: UserProfile | null; company: CompanyProfil
 function saveCachedContext(user: UserProfile | null, company: CompanyProfile | null): void {
   try {
     if (user || company) {
-      sessionStorage.setItem(SESSION_CTX_KEY, JSON.stringify({ user, company }));
+      const payload = JSON.stringify({ user, company });
+      sessionStorage.setItem(SESSION_CTX_KEY, payload);
+      localStorage.setItem(SESSION_CTX_KEY, payload);
     } else {
       sessionStorage.removeItem(SESSION_CTX_KEY);
+      localStorage.removeItem(SESSION_CTX_KEY);
     }
   } catch {
     /* ignore */
@@ -305,13 +310,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const diffMs = expTime - now;
 
       if (diffMs <= 0) {
-        console.warn("[AuthContext] 30-Minute JWT Session Expired. Logging out.");
+        console.warn("[AuthContext] 30-Minute JWT Session Expired. Preserving cached organization context.");
         clearStoredToken();
         setToken(null);
         setTokenExpiresAt(null);
-        setUser(null);
-        setCompany(null);
-        setIsAuthenticated(false);
         setRemainingMinutes(0);
       } else {
         setRemainingMinutes(Math.max(1, Math.ceil(diffMs / 60000)));
@@ -413,8 +415,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }).catch(() => {/* silent */});
     }
 
-    // 2. Clear local storage tokens
+    // 2. Clear local storage tokens & cached session context
     clearStoredToken();
+    saveCachedContext(null, null);
     setToken(null);
     setTokenExpiresAt(null);
     setRemainingMinutes(null);

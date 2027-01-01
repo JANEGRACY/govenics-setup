@@ -62,6 +62,7 @@ export default function OrganizationSetupCentrePage() {
     dataSourcesSyncedAt,
     refreshLiveDataSources,
     industryMode,
+    changeIndustryMode,
     activeFunctions,
     readinessChecks,
     readinessScore,
@@ -145,12 +146,32 @@ export default function OrganizationSetupCentrePage() {
                   <Settings2 className="w-3.5 h-3.5 text-sky-200" />
                   <span>Organization Setup Centre</span>
                   <span className="opacity-60">·</span>
-                  <span>
-                    {getIndustryModeBadgeLabel(
-                      industryMode,
-                      state.orgConfig.industrySector || user?.industry
-                    )}
-                  </span>
+                  <select
+                    aria-label="Active Industry Mode"
+                    value={industryMode}
+                    onChange={(e) =>
+                      changeIndustryMode(
+                        e.target.value as "healthcare" | "factory" | "other"
+                      )
+                    }
+                    className="bg-transparent text-white font-extrabold uppercase tracking-wider text-[10px] focus:outline-none cursor-pointer pr-1"
+                  >
+                    <option value="healthcare" className="text-[#0C1B3A] bg-white">
+                      {industryMode === "healthcare"
+                        ? getIndustryModeBadgeLabel("healthcare", state.orgConfig.industrySector || user?.industry)
+                        : "Healthcare & Clinical Mode"}
+                    </option>
+                    <option value="factory" className="text-[#0C1B3A] bg-white">
+                      {industryMode === "factory"
+                        ? getIndustryModeBadgeLabel("factory", state.orgConfig.industrySector || user?.industry)
+                        : "Manufacturing & Factory Mode"}
+                    </option>
+                    <option value="other" className="text-[#0C1B3A] bg-white">
+                      {industryMode === "other"
+                        ? getIndustryModeBadgeLabel("other", state.orgConfig.industrySector || user?.industry)
+                        : "Enterprise Governance Mode"}
+                    </option>
+                  </select>
                 </div>
 
                 {state.orgConfig.legalName?.trim() && (
