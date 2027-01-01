@@ -444,6 +444,10 @@ export default function OrganizationSetupCentrePage() {
                   {activeStepKey === "discovery" && (
                     <ComplianceDiscoveryStep
                       discovered={discoveredPreview}
+                      rolesRaci={state.rolesRaci}
+                      employees={state.employees}
+                      keyPersons={state.keyPersons}
+                      notifications={state.notifications}
                       activatedAt={state.discoveryActivatedAt}
                       saving={saving}
                       onActivate={activateDiscovery}
