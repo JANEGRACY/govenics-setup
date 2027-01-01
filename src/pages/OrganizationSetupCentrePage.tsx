@@ -362,12 +362,15 @@ export default function OrganizationSetupCentrePage() {
                   {activeStepKey === "master-data" && (
                     <MasterDataStep
                       industryMode={industryMode}
+                      industrySector={state.orgConfig.industrySector || user?.industry}
                       activeFunctions={activeFunctions}
                       facilities={state.facilities}
                       departments={state.departments}
+                      employees={state.employees}
                       registrations={state.registrations}
                       onChangeFacilities={(facilities) => setState((prev) => ({ ...prev, facilities }))}
                       onChangeDepartments={(departments) => setState((prev) => ({ ...prev, departments }))}
+                      onChangeEmployees={(employees) => setState((prev) => ({ ...prev, employees }))}
                       onChangeRegistrations={(registrations) => setState((prev) => ({ ...prev, registrations }))}
                     />
                   )}

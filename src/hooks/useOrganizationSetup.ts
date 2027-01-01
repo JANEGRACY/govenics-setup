@@ -21,6 +21,7 @@ import {
   buildEmptyDataSources,
   type SetupDataSourcesMap,
 } from "@/data/setupDataSources";
+import { getMasterDataPresets } from "@/data/masterDataPresets";
 
 export type SetupStepKey =
   | "organization"
@@ -62,6 +63,9 @@ export interface FacilityItem {
   city: string;
   headcount: number;
   bedCapacity: number;
+  icuOtBeds?: number;
+  shiftsPerDay?: number;
+  isHazardous?: boolean;
   isPrimary: boolean;
 }
 
@@ -70,7 +74,23 @@ export interface DepartmentItem {
   departmentName: string;
   functionKey: string;
   headName: string;
+  headDesignation?: string;
   headEmail: string;
+  staffCount?: number;
+}
+
+export interface EmployeeItem {
+  id: string;
+  employeeCode: string;
+  fullName: string;
+  designation: string;
+  category: string;
+  departmentName: string;
+  facilityName: string;
+  email: string;
+  phone: string;
+  statutoryRoleTag: string;
+  status: "Active" | "Onboarding" | "Inactive";
 }
 
 export interface StatutoryRegItem {
@@ -146,6 +166,7 @@ export interface OrganizationSetupState {
   orgConfig: OrgConfigData;
   facilities: FacilityItem[];
   departments: DepartmentItem[];
+  employees: EmployeeItem[];
   registrations: StatutoryRegItem[];
   processes: BusinessProcessItem[];
   rolesRaci: RoleRaciItem[];
@@ -210,20 +231,29 @@ export function useOrganizationSetup() {
 
   const buildDefaultState = useCallback((): OrganizationSetupState => {
     const isHc = industryMode === "healthcare";
+    const isFactory = industryMode === "factory";
+    const presets = getMasterDataPresets(industryMode);
     const orgName = company?.companyName || user?.companyName || "";
     const stateName = company?.state || "Tamil Nadu";
     const cityName = company?.city || "";
 
+    const primaryFacilityName = orgName
+      ? `${orgName} — Main ${isHc ? "Hospital Campus" : isFactory ? "Manufacturing Plant" : "Headquarters"}`
+      : `Main ${isHc ? "Hospital Campus" : isFactory ? "Manufacturing Plant" : "Corporate Office"}`;
+
     const defaultFacilities: FacilityItem[] = [
       {
         id: "fac-primary",
-        facilityName: orgName ? `${orgName} — Main ${isHc ? "Hospital Campus" : "Facility"}` : `Main ${isHc ? "Hospital" : "Plant"}`,
-        facilityCode: isHc ? "HOSP-01" : "PLT-01",
-        facilityType: isHc ? "Private Multi-Specialty Hospital" : "Manufacturing Plant",
+        facilityName: primaryFacilityName,
+        facilityCode: isHc ? "HOSP-01" : isFactory ? "PLT-01" : "HQ-01",
+        facilityType: presets.facilityTypes[0],
         state: stateName,
         city: cityName,
-        headcount: Number(company?.employeeCount) || (isHc ? 250 : 120),
+        headcount: Number(company?.employeeCount) || (isHc ? 250 : isFactory ? 120 : 80),
         bedCapacity: isHc ? 150 : 0,
+        icuOtBeds: isHc ? 24 : 0,
+        shiftsPerDay: isFactory ? 3 : 1,
+        isHazardous: false,
         isPrimary: true,
       },
     ];
@@ -233,20 +263,41 @@ export function useOrganizationSetup() {
       departmentName: fn.defaultDepartment || fn.shortName,
       functionKey: fn.key,
       headName: idx === 0 ? user?.fullName || "" : "",
+      headDesignation:
+        idx === 0
+          ? user?.designation || presets.designations[0]
+          : presets.departmentPresets[idx]?.defaultHeadDesignation || presets.designations[idx % presets.designations.length],
       headEmail: idx === 0 ? user?.email || "" : "",
+      staffCount: idx === 0 ? 12 : 8,
     }));
 
-    const defaultRegs: StatutoryRegItem[] = isHc
-      ? [
-          { id: "reg-1", registrationType: "Clinical Establishment Registration (CEA)", registrationNumber: "", issuingAuthority: "State Directorate of Medical Services", validFrom: "", validUntil: "", status: "Pending" },
-          { id: "reg-2", registrationType: "Bio-Medical Waste (BMW) Authorization", registrationNumber: "", issuingAuthority: "State Pollution Control Board (SPCB)", validFrom: "", validUntil: "", status: "Pending" },
-          { id: "reg-3", registrationType: "Fire Safety NOC", registrationNumber: "", issuingAuthority: "State Fire & Rescue Services", validFrom: "", validUntil: "", status: "Pending" },
-        ]
-      : [
-          { id: "reg-1", registrationType: "GST Registration (GSTIN)", registrationNumber: "", issuingAuthority: "CBIC / State GST", validFrom: "", validUntil: "", status: "Pending" },
-          { id: "reg-2", registrationType: "Factory License / Shops & Establishment", registrationNumber: "", issuingAuthority: "Directorate of Industrial Safety / Labour Dept", validFrom: "", validUntil: "", status: "Pending" },
-          { id: "reg-3", registrationType: "EPF & ESIC Establishment Code", registrationNumber: "", issuingAuthority: "EPFO / ESIC", validFrom: "", validUntil: "", status: "Pending" },
-        ];
+    const defaultEmployees: EmployeeItem[] = [
+      {
+        id: "emp-1",
+        employeeCode: isHc ? "HC-001" : isFactory ? "FAC-001" : "EMP-001",
+        fullName: user?.fullName || "",
+        designation: user?.designation || presets.designations[0],
+        category: presets.employeeCategories[0],
+        departmentName: defaultDepts[0]?.departmentName || presets.departmentPresets[0].name,
+        facilityName: primaryFacilityName,
+        email: user?.email || "",
+        phone: user?.mobileNumber || "",
+        statutoryRoleTag: presets.statutoryRoleTags[0],
+        status: "Active",
+      },
+    ];
+
+    const defaultRegs: StatutoryRegItem[] = presets.registrationPresets
+      .slice(0, 4)
+      .map((r, idx) => ({
+        id: `reg-${idx + 1}`,
+        registrationType: r.registrationType,
+        registrationNumber: "",
+        issuingAuthority: r.issuingAuthority,
+        validFrom: "",
+        validUntil: "",
+        status: "Pending",
+      }));
 
     const defaultRaci: RoleRaciItem[] = activeFunctions.map((fn) => ({
       functionKey: fn.key,
@@ -302,6 +353,7 @@ export function useOrganizationSetup() {
       },
       facilities: defaultFacilities,
       departments: defaultDepts,
+      employees: defaultEmployees,
       registrations: defaultRegs,
       processes: isHc ? HEALTHCARE_PROCESS_CATALOGUE : MANUFACTURING_PROCESS_CATALOGUE,
       rolesRaci: defaultRaci,
@@ -425,6 +477,10 @@ export function useOrganizationSetup() {
       return {
         ...defaults,
         ...saved,
+        employees:
+          Array.isArray(saved.employees) && saved.employees.length > 0
+            ? saved.employees
+            : defaults.employees,
         orgConfig: {
           ...defaults.orgConfig,
           ...(saved.orgConfig || {}),
