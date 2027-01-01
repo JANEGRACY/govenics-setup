@@ -397,7 +397,11 @@ export default function OrganizationSetupCentrePage() {
                   )}
                   {activeStepKey === "processes" && (
                     <BusinessProcessStep
+                      industryMode={industryMode}
                       processes={state.processes}
+                      facilities={state.facilities}
+                      departments={state.departments}
+                      employees={state.employees}
                       onChange={(processes) => setState((prev) => ({ ...prev, processes }))}
                     />
                   )}

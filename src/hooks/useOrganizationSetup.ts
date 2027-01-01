@@ -110,6 +110,13 @@ export interface BusinessProcessItem {
   description: string;
   isActive: boolean;
   triggersComplianceAreas: string[];
+  riskLevel?: "Critical" | "High" | "Medium" | "Low";
+  reviewFrequency?: "Daily" | "Weekly" | "Monthly" | "Quarterly" | "Annual";
+  ownerDepartment?: string;
+  ownerName?: string;
+  applicableFacilityIds?: string[];
+  sopReference?: string;
+  isCustom?: boolean;
 }
 
 export interface RoleRaciItem {
@@ -191,25 +198,25 @@ export interface ReadinessCheckItem {
 }
 
 const HEALTHCARE_PROCESS_CATALOGUE: BusinessProcessItem[] = [
-  { processCode: "HC-IPD", processName: "In-Patient Wards & Clinical Care (IPD)", category: "Clinical", description: "Overnight patient admissions, nursing care & clinical establishments registration.", isActive: true, triggersComplianceAreas: ["Licensing", "Clinical Governance", "Patient Safety"] },
-  { processCode: "HC-OT-ICU", processName: "Operation Theatre (OT) & ICU Critical Care", category: "Clinical", description: "Surgical procedures, sterile air quality, medical gas manifold & critical care protocols.", isActive: true, triggersComplianceAreas: ["OT & ICU Safety", "Infection Control", "PESO Medical Gas"] },
-  { processCode: "HC-BMW", processName: "Biomedical Waste Generation & Segregation", category: "Environment", description: "Bio-Medical Waste Management Rules 2016 authorization, barcoded disposal & Form IV.", isActive: true, triggersComplianceAreas: ["Biomedical Waste", "SPCB Consent"] },
-  { processCode: "HC-PHARM", processName: "In-House Pharmacy & Narcotic/Schedule H1 Drugs", category: "Pharmacy", description: "Retail/wholesale drug license, NDPS Schedule X/H1 register & PvPI ADR reporting.", isActive: true, triggersComplianceAreas: ["Pharmacy & Controlled Drugs"] },
-  { processCode: "HC-DIAG", processName: "Diagnostic Pathology & Imaging (X-Ray / CT / USG)", category: "Diagnostics", description: "NABL/ISO 15189 lab QA, AERB radiation safety (eLORA) & PCPNDT Form F.", isActive: true, triggersComplianceAreas: ["Medical Equipment", "AERB", "PCPNDT"] },
-  { processCode: "HC-BLOOD", processName: "Blood Bank / Blood Storage Centre", category: "Clinical", description: "CDSCO/SBTC blood storage license, NBTC norms & hemovigilance.", isActive: false, triggersComplianceAreas: ["Blood Bank / Blood Storage"] },
-  { processCode: "HC-EHR", processName: "Digital EHR, Telemedicine & ABDM Integration", category: "Data & IT", description: "DPDP Act 2023 consent, CERT-In 180-day logs, ABDM HFR/HPR & Telemedicine guidelines.", isActive: true, triggersComplianceAreas: ["Medical Records & Data Privacy"] },
-  { processCode: "HC-FIRE", processName: "Multi-Storey Facility, Lifts & DG Backup Power", category: "Infrastructure", description: "State Fire NOC, electrical safety audit, lift license & noise/emission compliance.", isActive: true, triggersComplianceAreas: ["Fire, Building & Infrastructure"] },
+  { processCode: "HC-IPD", processName: "In-Patient Wards & Clinical Care (IPD)", category: "Clinical", description: "Overnight patient admissions, nursing care & clinical establishments registration.", isActive: true, triggersComplianceAreas: ["Licensing", "Clinical Governance", "Patient Safety"], riskLevel: "Critical", reviewFrequency: "Monthly" },
+  { processCode: "HC-OT-ICU", processName: "Operation Theatre (OT) & ICU Critical Care", category: "Clinical", description: "Surgical procedures, sterile air quality, medical gas manifold & critical care protocols.", isActive: true, triggersComplianceAreas: ["OT & ICU Safety", "Infection Control", "PESO Medical Gas"], riskLevel: "Critical", reviewFrequency: "Weekly" },
+  { processCode: "HC-BMW", processName: "Biomedical Waste Generation & Segregation", category: "Environment", description: "Bio-Medical Waste Management Rules 2016 authorization, barcoded disposal & Form IV.", isActive: true, triggersComplianceAreas: ["Biomedical Waste", "SPCB Consent"], riskLevel: "High", reviewFrequency: "Daily" },
+  { processCode: "HC-PHARM", processName: "In-House Pharmacy & Narcotic/Schedule H1 Drugs", category: "Pharmacy", description: "Retail/wholesale drug license, NDPS Schedule X/H1 register & PvPI ADR reporting.", isActive: true, triggersComplianceAreas: ["Pharmacy & Controlled Drugs"], riskLevel: "High", reviewFrequency: "Monthly" },
+  { processCode: "HC-DIAG", processName: "Diagnostic Pathology & Imaging (X-Ray / CT / USG)", category: "Diagnostics", description: "NABL/ISO 15189 lab QA, AERB radiation safety (eLORA) & PCPNDT Form F.", isActive: true, triggersComplianceAreas: ["Medical Equipment", "AERB", "PCPNDT"], riskLevel: "Critical", reviewFrequency: "Monthly" },
+  { processCode: "HC-BLOOD", processName: "Blood Bank / Blood Storage Centre", category: "Clinical", description: "CDSCO/SBTC blood storage license, NBTC norms & hemovigilance.", isActive: false, triggersComplianceAreas: ["Blood Bank / Blood Storage"], riskLevel: "Critical", reviewFrequency: "Monthly" },
+  { processCode: "HC-EHR", processName: "Digital EHR, Telemedicine & ABDM Integration", category: "Data & IT", description: "DPDP Act 2023 consent, CERT-In 180-day logs, ABDM HFR/HPR & Telemedicine guidelines.", isActive: true, triggersComplianceAreas: ["Medical Records & Data Privacy"], riskLevel: "High", reviewFrequency: "Quarterly" },
+  { processCode: "HC-FIRE", processName: "Multi-Storey Facility, Lifts & DG Backup Power", category: "Infrastructure", description: "State Fire NOC, electrical safety audit, lift license & noise/emission compliance.", isActive: true, triggersComplianceAreas: ["Fire, Building & Infrastructure"], riskLevel: "High", reviewFrequency: "Quarterly" },
 ];
 
 const MANUFACTURING_PROCESS_CATALOGUE: BusinessProcessItem[] = [
-  { processCode: "MFG-FACTORY", processName: "Industrial Manufacturing & Plant Operations", category: "Operations", description: "Factories Act 1948 license, shift registers, machinery guarding & safety committee.", isActive: true, triggersComplianceAreas: ["Operations & Production", "EHS", "Licensing"] },
-  { processCode: "MFG-ENV", processName: "Air Emissions, Wastewater (ETP/STP) & Hazardous Waste", category: "EHS", description: "SPCB Consent to Operate (CTO), Hazardous Waste Authorization & Form V Environmental Statement.", isActive: true, triggersComplianceAreas: ["EHS", "ESG & Sustainability"] },
-  { processCode: "MFG-CONTRACT", processName: "Contract Labour & Multi-Shift Workforce (>20 Workers)", category: "Labour & HR", description: "CLRA registration, EPF/ESIC remittances, minimum wages, POSH IC & statutory registers.", isActive: true, triggersComplianceAreas: ["Labour & HR"] },
-  { processCode: "MFG-GST-TAX", processName: "B2B Invoicing, E-Invoicing & Multi-State GST", category: "Finance & Tax", description: "GSTR-1/3B/9/9C reconciliations, TDS/TCS filings & statutory financial audit.", isActive: true, triggersComplianceAreas: ["Taxation & GST", "Finance & Accounting"] },
-  { processCode: "MFG-EXPORT", processName: "Export / Import & Customs Clearance", category: "Trade", description: "IEC compliance, LUT/bond, shipping bills, RoDTEP & FEMA export realization.", isActive: false, triggersComplianceAreas: ["Supply Chain & Export/Import"] },
-  { processCode: "MFG-CHEM", processName: "Hazardous Chemicals, Boilers or Explosives Storage", category: "Safety", description: "MSIHC Rules, PESO storage license, IBR boiler certificate & onsite emergency plan.", isActive: false, triggersComplianceAreas: ["EHS", "Licensing & Permits"] },
-  { processCode: "MFG-IT", processName: "ERP, Customer/Employee Personal Data & Cloud Systems", category: "IT & Privacy", description: "DPDP Act 2023 notices, CERT-In incident reporting & ISO 27001 access controls.", isActive: true, triggersComplianceAreas: ["IT & Cybersecurity", "Data Privacy"] },
-  { processCode: "MFG-QA", processName: "ISO Quality Management & Calibration Controls", category: "Quality", description: "ISO 9001 QMS audits, BIS/product standards & measuring equipment calibration.", isActive: true, triggersComplianceAreas: ["Quality Management"] },
+  { processCode: "MFG-FACTORY", processName: "Industrial Manufacturing & Plant Operations", category: "Operations", description: "Factories Act 1948 license, shift registers, machinery guarding & safety committee.", isActive: true, triggersComplianceAreas: ["Operations & Production", "EHS", "Licensing"], riskLevel: "Critical", reviewFrequency: "Monthly" },
+  { processCode: "MFG-ENV", processName: "Air Emissions, Wastewater (ETP/STP) & Hazardous Waste", category: "EHS", description: "SPCB Consent to Operate (CTO), Hazardous Waste Authorization & Form V Environmental Statement.", isActive: true, triggersComplianceAreas: ["EHS", "ESG & Sustainability"], riskLevel: "Critical", reviewFrequency: "Monthly" },
+  { processCode: "MFG-CONTRACT", processName: "Contract Labour & Multi-Shift Workforce (>20 Workers)", category: "Labour & HR", description: "CLRA registration, EPF/ESIC remittances, minimum wages, POSH IC & statutory registers.", isActive: true, triggersComplianceAreas: ["Labour & HR"], riskLevel: "High", reviewFrequency: "Monthly" },
+  { processCode: "MFG-GST-TAX", processName: "B2B Invoicing, E-Invoicing & Multi-State GST", category: "Finance & Tax", description: "GSTR-1/3B/9/9C reconciliations, TDS/TCS filings & statutory financial audit.", isActive: true, triggersComplianceAreas: ["Taxation & GST", "Finance & Accounting"], riskLevel: "High", reviewFrequency: "Monthly" },
+  { processCode: "MFG-EXPORT", processName: "Export / Import & Customs Clearance", category: "Trade", description: "IEC compliance, LUT/bond, shipping bills, RoDTEP & FEMA export realization.", isActive: false, triggersComplianceAreas: ["Supply Chain & Export/Import"], riskLevel: "Medium", reviewFrequency: "Quarterly" },
+  { processCode: "MFG-CHEM", processName: "Hazardous Chemicals, Boilers or Explosives Storage", category: "Safety", description: "MSIHC Rules, PESO storage license, IBR boiler certificate & onsite emergency plan.", isActive: false, triggersComplianceAreas: ["EHS", "Licensing & Permits"], riskLevel: "Critical", reviewFrequency: "Weekly" },
+  { processCode: "MFG-IT", processName: "ERP, Customer/Employee Personal Data & Cloud Systems", category: "IT & Privacy", description: "DPDP Act 2023 notices, CERT-In incident reporting & ISO 27001 access controls.", isActive: true, triggersComplianceAreas: ["IT & Cybersecurity", "Data Privacy"], riskLevel: "High", reviewFrequency: "Quarterly" },
+  { processCode: "MFG-QA", processName: "ISO Quality Management & Calibration Controls", category: "Quality", description: "ISO 9001 QMS audits, BIS/product standards & measuring equipment calibration.", isActive: true, triggersComplianceAreas: ["Quality Management"], riskLevel: "Medium", reviewFrequency: "Quarterly" },
 ];
 
 function authHeaders(): Record<string, string> {
