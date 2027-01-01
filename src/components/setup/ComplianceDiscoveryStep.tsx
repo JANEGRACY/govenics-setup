@@ -1,6 +1,6 @@
 // src/components/setup/ComplianceDiscoveryStep.tsx
-// Module 8: Compliance Discovery — Organized like Master Compliance with Frequency buckets
-// (Monthly, Quarterly, Half-Yearly, Yearly/Annual, Event/Renewal), Org Members, RACI Roles,
+// Module 8: Compliance Discovery — Crisp Master Compliance table organized by Frequency
+// (Monthly, Quarterly, Half-Yearly, Yearly/Annual), with Org Members, RACI Roles,
 // Escalation Levels (L1→L2→L3), and direct links to CMS Library, Compliance Agents, and Master Compliance.
 
 import { useMemo, useState } from "react";
@@ -143,7 +143,6 @@ export function ComplianceDiscoveryStep({
     [rolesRaci]
   );
 
-  // Resolve assigned org member (Key Person or Employee) for a given compliance obligation
   const resolveAssignedMember = (o: DiscoveredObligationItem): { name: string; roleTitle: string } => {
     const matchedKp = keyPersons.find(
       (kp) =>
@@ -171,7 +170,7 @@ export function ComplianceDiscoveryStep({
     const primaryEmp = employees.find((emp) => emp.fullName.trim());
     if (primaryEmp) return { name: primaryEmp.fullName, roleTitle: primaryEmp.designation };
 
-    return { name: "Unassigned", roleTitle: "Set in Master Data / Key Persons" };
+    return { name: "Unassigned", roleTitle: "Assign in Master Data" };
   };
 
   const merged = useMemo(
@@ -209,6 +208,17 @@ export function ComplianceDiscoveryStep({
     }
     return { total: merged.length, applicable, conditional, na, byFreq };
   }, [merged]);
+
+  const activeFreqBuckets = useMemo(() => {
+    const all: FrequencyBucket[] = [
+      "Monthly",
+      "Quarterly",
+      "Half-Yearly",
+      "Yearly / Annual",
+      "Event / Renewal",
+    ];
+    return all.filter((b) => counts.byFreq[b] > 0);
+  }, [counts.byFreq]);
 
   const visible = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -255,6 +265,19 @@ export function ComplianceDiscoveryStep({
     setCollapsedGroups((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const renderTableHead = () => (
+    <thead className="bg-slate-50/90 border-b border-slate-200/90 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+      <tr>
+        <th className="py-3 pl-4 pr-3 w-[27%] text-left">Obligation &amp; Statutory Act</th>
+        <th className="py-3 px-2.5 w-[13%] text-left">Frequency &amp; ISO</th>
+        <th className="py-3 px-2.5 w-[17%] text-left">Org Member &amp; Roles</th>
+        <th className="py-3 px-2.5 w-[17%] text-left">Escalation Levels</th>
+        <th className="py-3 px-2.5 w-[14%] text-left">CMS / Agents / Master</th>
+        <th className="py-3 pl-2.5 pr-4 w-[12%] text-right">Decision</th>
+      </tr>
+    </thead>
+  );
+
   const renderObligationRow = (o: (typeof merged)[number]) => {
     const raci = raciMap.get(o.functionKey);
     const member = resolveAssignedMember(o);
@@ -263,122 +286,156 @@ export function ComplianceDiscoveryStep({
 
     return (
       <tr key={o.templateId} className="hover:bg-blue-50/35 transition-colors">
-        {/* Obligation, Act & Criticality */}
-        <td className="py-3 px-4 max-w-[250px]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-mono text-[10px] font-extrabold text-[#2457D6] bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100">
+        {/* Col 1: Obligation, Act, Function & Criticality */}
+        <td className="py-3.5 pl-4 pr-3 align-top">
+          <div className="flex flex-wrap items-center gap-1.5 mb-1">
+            <span className="font-mono text-[10px] font-extrabold text-[#2457D6] bg-blue-50/90 px-1.5 py-0.5 rounded border border-blue-200/80 leading-none">
               {o.templateId}
             </span>
             <span
-              className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold border ${criticalityPill(o.criticality)}`}
+              className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold border leading-none ${criticalityPill(o.criticality)}`}
             >
               {o.criticality}
             </span>
-            <span className="text-[10px] font-bold text-slate-500">{o.functionName}</span>
+            <span className="text-[10px] font-bold text-slate-500 truncate max-w-[115px]">
+              {o.functionName}
+            </span>
           </div>
-          <div className="font-extrabold text-[#0C1B3A] mt-1 leading-snug">
+          <div className="text-[12px] font-extrabold text-[#0C1B3A] leading-snug line-clamp-2">
             {o.complianceName}
           </div>
-          <div className="text-[10px] text-slate-500 line-clamp-1 mt-0.5">{o.actAndRule}</div>
-        </td>
-
-        {/* Frequency (Monthly / Quarterly / Yearly) & ISO */}
-        <td className="py-3 px-3 whitespace-nowrap">
-          <span
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${frequencyPillStyle(o.freqBucket)}`}
-          >
-            <Clock className="w-2.5 h-2.5" />
-            {o.freqBucket}
-          </span>
-          <div className="text-[10px] font-semibold text-slate-600 mt-1">{o.frequency}</div>
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#2457D6]">
-            <Award className="w-2.5 h-2.5" /> {o.isoStandard}
-          </span>
-        </td>
-
-        {/* Org Member & Roles (RACI) */}
-        <td className="py-3 px-3 min-w-[175px]">
-          <div className="flex items-center gap-1.5 font-extrabold text-[#0C1B3A]">
-            <Users className="w-3.5 h-3.5 text-[#2457D6] shrink-0" />
-            <span className="truncate max-w-[150px]">{member.name}</span>
-          </div>
-          <div className="text-[10px] text-slate-500 truncate max-w-[170px]">{member.roleTitle}</div>
-          <div className="flex flex-wrap gap-1 mt-1">
-            <span className="px-1.5 py-0.5 rounded bg-blue-50 text-[#102D78] border border-blue-100 text-[9px] font-extrabold">
-              R: {raci?.responsibleRole || "FO"}
-            </span>
-            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[9px] font-extrabold">
-              A: {raci?.accountableRole || "DH"}
-            </span>
-            <span className="px-1.5 py-0.5 rounded bg-slate-50 text-slate-600 border border-slate-200 text-[9px] font-bold">
-              I: {raci?.informedRole || "CCO"}
-            </span>
+          <div className="text-[10px] text-slate-500 line-clamp-1 mt-1" title={o.actAndRule}>
+            {o.actAndRule}
           </div>
         </td>
 
-        {/* Escalation Levels (L1 → L2 → L3) */}
-        <td className="py-3 px-3 min-w-[185px]">
-          <div className="space-y-0.5 text-[10px]">
-            <div className="flex items-center gap-1 text-[#102D78] font-bold">
-              <span className="px-1 rounded bg-blue-100 text-[9px] font-extrabold">L1</span>
-              <span className="truncate max-w-[140px]">
-                {notifications.escalationL1Role || "Owner"} (Due)
+        {/* Col 2: Frequency & ISO */}
+        <td className="py-3.5 px-2.5 align-top">
+          <div className="space-y-1.5">
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border leading-none ${frequencyPillStyle(o.freqBucket)}`}
+            >
+              <Clock className="w-2.5 h-2.5 shrink-0" />
+              <span className="truncate">{o.freqBucket}</span>
+            </span>
+            <div className="text-[11px] font-semibold text-slate-700 leading-tight">
+              {o.frequency}
+            </div>
+            <div className="inline-flex items-center gap-1 text-[10px] font-bold text-[#2457D6]">
+              <Award className="w-3 h-3 shrink-0" />
+              <span className="truncate">{o.isoStandard}</span>
+            </div>
+          </div>
+        </td>
+
+        {/* Col 3: Org Member & RACI Roles */}
+        <td className="py-3.5 px-2.5 align-top">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5">
+              <Users className="w-3.5 h-3.5 text-[#2457D6] shrink-0" />
+              <span className="text-[11px] font-extrabold text-[#0C1B3A] truncate" title={member.name}>
+                {member.name}
               </span>
             </div>
-            <div className="flex items-center gap-1 text-amber-800 font-bold">
-              <span className="px-1 rounded bg-amber-100 text-[9px] font-extrabold">L2</span>
-              <span className="truncate max-w-[140px]">
-                {notifications.escalationL2Role || "Dept Head"} (+{notifications.escalationAfterDaysL2}d)
-              </span>
+            <div className="text-[10px] text-slate-500 truncate" title={member.roleTitle}>
+              {member.roleTitle}
             </div>
-            <div className="flex items-center gap-1 text-rose-700 font-bold">
-              <span className="px-1 rounded bg-rose-100 text-[9px] font-extrabold">L3</span>
-              <span className="truncate max-w-[140px]">
-                {notifications.escalationL3Role || "CCO"} (+{notifications.escalationAfterDaysL3}d)
+            <div className="flex flex-wrap items-center gap-1 pt-0.5">
+              <span className="px-1.5 py-0.5 rounded bg-blue-50 text-[#102D78] border border-blue-200/80 text-[9px] font-extrabold leading-none">
+                R: {raci?.responsibleRole || "FO"}
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[9px] font-extrabold leading-none">
+                A: {raci?.accountableRole || "DH"}
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-slate-50 text-slate-600 border border-slate-200 text-[9px] font-bold leading-none">
+                I: {raci?.informedRole || "CCO"}
               </span>
             </div>
           </div>
         </td>
 
-        {/* Direct Links: CMS Library, Compliance Agent & Master Compliance */}
-        <td className="py-3 px-3 whitespace-nowrap">
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-1">
+        {/* Col 4: Escalation Levels (L1 → L2 → L3) */}
+        <td className="py-3.5 px-2.5 align-top">
+          <div className="space-y-1 text-[10px]">
+            <div className="grid grid-cols-[24px_1fr] items-center gap-1.5">
+              <span className="text-center py-0.5 rounded bg-blue-50 text-[#102D78] border border-blue-200/80 text-[9px] font-extrabold leading-none">
+                L1
+              </span>
+              <span
+                className="font-semibold text-slate-700 truncate"
+                title={`${notifications.escalationL1Role || "Owner"} (Due)`}
+              >
+                {notifications.escalationL1Role || "Owner"} <span className="text-slate-400">(Due)</span>
+              </span>
+            </div>
+            <div className="grid grid-cols-[24px_1fr] items-center gap-1.5">
+              <span className="text-center py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-extrabold leading-none">
+                L2
+              </span>
+              <span
+                className="font-semibold text-slate-700 truncate"
+                title={`${notifications.escalationL2Role || "Dept Head"} (+${notifications.escalationAfterDaysL2}d)`}
+              >
+                {notifications.escalationL2Role || "Dept Head"}{" "}
+                <span className="text-amber-700 font-bold">(+{notifications.escalationAfterDaysL2}d)</span>
+              </span>
+            </div>
+            <div className="grid grid-cols-[24px_1fr] items-center gap-1.5">
+              <span className="text-center py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[9px] font-extrabold leading-none">
+                L3
+              </span>
+              <span
+                className="font-semibold text-slate-700 truncate"
+                title={`${notifications.escalationL3Role || "CCO"} (+${notifications.escalationAfterDaysL3}d)`}
+              >
+                {notifications.escalationL3Role || "CCO"}{" "}
+                <span className="text-rose-600 font-bold">(+{notifications.escalationAfterDaysL3}d)</span>
+              </span>
+            </div>
+          </div>
+        </td>
+
+        {/* Col 5: Direct Links (CMS / Agent / Master) */}
+        <td className="py-3.5 px-2.5 align-top">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-1">
               <a
                 href={cmsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 title={`Open "${o.complianceName}" in CMS Library`}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-indigo-50 text-indigo-700 border border-slate-200 hover:border-indigo-300 text-[10px] font-bold transition-colors"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-indigo-50 text-indigo-700 border border-slate-200 hover:border-indigo-300 text-[10px] font-bold transition-colors leading-none"
               >
-                <Globe className="w-3 h-3" />
+                <Globe className="w-2.5 h-2.5 shrink-0" />
                 <span>CMS</span>
               </a>
               <button
                 type="button"
                 onClick={() => navigateToCompliancePortal("/grc/automation")}
                 title={`Open ${agentName} in Compliance Agents`}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-violet-50 text-violet-700 border border-slate-200 hover:border-violet-300 text-[10px] font-bold transition-colors"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-violet-50 text-violet-700 border border-slate-200 hover:border-violet-300 text-[10px] font-bold transition-colors leading-none"
               >
-                <Bot className="w-3 h-3" />
+                <Bot className="w-2.5 h-2.5 shrink-0" />
                 <span>Agent</span>
               </button>
               <button
                 type="button"
                 onClick={() => navigateToCompliancePortal("/grc/master-compliance")}
                 title="Open in Master Compliance"
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#EAF1FF] hover:bg-[#2457D6] text-[#102D78] hover:text-white border border-blue-200 text-[10px] font-bold transition-colors"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#EAF1FF] hover:bg-[#2457D6] text-[#102D78] hover:text-white border border-blue-200 text-[10px] font-bold transition-colors leading-none"
               >
-                <BookMarked className="w-3 h-3" />
+                <BookMarked className="w-2.5 h-2.5 shrink-0" />
                 <span>Master</span>
               </button>
             </div>
-            <span className="text-[9px] font-semibold text-slate-400 pl-0.5">{agentName}</span>
+            <div className="text-[10px] font-semibold text-slate-400 truncate" title={agentName}>
+              {agentName}
+            </div>
           </div>
         </td>
 
-        {/* Applicability Decision */}
-        <td className="py-3 px-4 text-right whitespace-nowrap">
+        {/* Col 6: Applicability Decision */}
+        <td className="py-3.5 pl-2.5 pr-4 align-top text-right">
           <select
             value={o.applicabilityStatus}
             onChange={(e) =>
@@ -387,7 +444,7 @@ export function ComplianceDiscoveryStep({
                 [o.templateId]: e.target.value as DiscoveredObligationItem["applicabilityStatus"],
               }))
             }
-            className={`px-2.5 py-1 rounded-lg border text-[11px] font-extrabold focus:outline-none ${
+            className={`w-full max-w-[116px] px-2 py-1.5 rounded-lg border text-[11px] font-extrabold focus:outline-none cursor-pointer ${
               o.applicabilityStatus === "Applicable"
                 ? "bg-[#EAF1FF] border-blue-200 text-[#102D78]"
                 : o.applicabilityStatus === "Conditional"
@@ -405,55 +462,24 @@ export function ComplianceDiscoveryStep({
   };
 
   return (
-    <div className="space-y-5 text-left">
-      {/* Header + Direct Ecosystem Links & Activate CTA */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-black text-[#0C1B3A]">
-            8. Automated Compliance Discovery
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Master compliance register with periodicity (Monthly, Quarterly, Yearly), assigned org members, RACI roles, and L1→L3 escalation levels.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <a
-            href={`${CMS_BASE_URL}/category/acts/`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 text-slate-700 text-xs font-bold transition-colors"
-          >
-            <Globe className="w-3.5 h-3.5 text-indigo-600" />
-            <span>CMS Library</span>
-            <ExternalLink className="w-3 h-3 opacity-60" />
-          </a>
-
-          <button
-            type="button"
-            onClick={() => navigateToCompliancePortal("/grc/automation")}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-violet-300 hover:text-violet-700 text-slate-700 text-xs font-bold transition-colors"
-          >
-            <Bot className="w-3.5 h-3.5 text-violet-600" />
-            <span>Compliance Agents</span>
-            <ExternalLink className="w-3 h-3 opacity-60" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigateToCompliancePortal("/grc/master-compliance")}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-blue-200 hover:bg-[#EAF1FF] text-[#102D78] text-xs font-bold transition-colors"
-          >
-            <BookMarked className="w-3.5 h-3.5 text-[#2457D6]" />
-            <span>Master Compliance</span>
-            <ExternalLink className="w-3 h-3 opacity-60" />
-          </button>
+    <div className="space-y-4 text-left">
+      {/* Clean Two-Row Header: Title + Direct Ecosystem Links & Activate CTA */}
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div>
+            <h2 className="text-lg font-black text-[#0C1B3A]">
+              8. Automated Compliance Discovery
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Master compliance register organized by periodicity (Monthly, Quarterly, Yearly) with org members, RACI roles, and L1→L3 escalation levels.
+            </p>
+          </div>
 
           <button
             type="button"
             disabled={saving}
             onClick={() => onActivate(merged)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#0C1B3A] via-[#102D78] to-[#2457D6] text-white text-xs font-extrabold shadow-sm hover:opacity-95 disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#0C1B3A] via-[#102D78] to-[#2457D6] text-white text-xs font-extrabold shadow-sm hover:opacity-95 disabled:opacity-50 shrink-0"
           >
             <Sparkles className="w-4 h-4" />
             <span>
@@ -461,13 +487,50 @@ export function ComplianceDiscoveryStep({
             </span>
           </button>
         </div>
+
+        {/* Direct Links Bar */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mr-0.5">
+            Connected Portals:
+          </span>
+          <a
+            href={`${CMS_BASE_URL}/category/acts/`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 text-slate-700 hover:text-indigo-700 text-[11px] font-bold transition-colors"
+          >
+            <Globe className="w-3.5 h-3.5 text-indigo-600" />
+            <span>CMS Library</span>
+            <ExternalLink className="w-3 h-3 opacity-55" />
+          </a>
+
+          <button
+            type="button"
+            onClick={() => navigateToCompliancePortal("/grc/automation")}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-violet-300 hover:bg-violet-50/40 text-slate-700 hover:text-violet-700 text-[11px] font-bold transition-colors"
+          >
+            <Bot className="w-3.5 h-3.5 text-violet-600" />
+            <span>Compliance Agents</span>
+            <ExternalLink className="w-3 h-3 opacity-55" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigateToCompliancePortal("/grc/master-compliance")}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EAF1FF]/70 border border-blue-200 hover:bg-[#EAF1FF] text-[#102D78] text-[11px] font-bold transition-colors"
+          >
+            <BookMarked className="w-3.5 h-3.5 text-[#2457D6]" />
+            <span>Master Compliance</span>
+            <ExternalLink className="w-3 h-3 opacity-65" />
+          </button>
+        </div>
       </div>
 
       {/* Activation Confirmation Strip */}
       {activatedAt && (
-        <div className="p-3.5 rounded-2xl bg-[#EAF1FF] border border-blue-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="px-4 py-3 rounded-xl bg-[#EAF1FF] border border-blue-200 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 text-[#102D78] font-bold">
-            <CheckCircle2 className="w-4 h-4 text-[#2457D6]" />
+            <CheckCircle2 className="w-4 h-4 text-[#2457D6] shrink-0" />
             <span>
               Discovery Activated on {new Date(activatedAt).toLocaleString("en-IN")} ·{" "}
               {counts.applicable} obligations live.
@@ -499,41 +562,33 @@ export function ComplianceDiscoveryStep({
         </div>
       )}
 
-      {/* Periodicity (Monthly / Quarterly / Yearly) + Grouping & Filter Toolbar */}
-      <div className="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/90 space-y-3">
-        {/* Frequency / Periodicity Filter Pills */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+      {/* Neat Unified Filter & View Toolbar */}
+      <div className="p-3.5 rounded-2xl bg-slate-50/85 border border-slate-200/90 space-y-3">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+          {/* Periodicity Pills */}
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">
               Periodicity:
             </span>
             <button
               type="button"
               onClick={() => setFilterFrequency("all")}
-              className={`px-3 py-1.5 rounded-xl font-bold border transition-all ${
+              className={`px-2.5 py-1.5 rounded-lg font-bold border whitespace-nowrap transition-all tabular-nums ${
                 filterFrequency === "all"
-                  ? "bg-[#102D78] text-white border-[#102D78]"
+                  ? "bg-[#102D78] text-white border-[#102D78] shadow-2xs"
                   : "bg-white text-slate-700 border-slate-200 hover:border-[#2457D6]"
               }`}
             >
               All ({counts.total})
             </button>
-            {(
-              [
-                "Monthly",
-                "Quarterly",
-                "Half-Yearly",
-                "Yearly / Annual",
-                "Event / Renewal",
-              ] as FrequencyBucket[]
-            ).map((bucket) => (
+            {activeFreqBuckets.map((bucket) => (
               <button
                 key={bucket}
                 type="button"
                 onClick={() => setFilterFrequency(bucket)}
-                className={`px-3 py-1.5 rounded-xl font-bold border transition-all tabular-nums ${
+                className={`px-2.5 py-1.5 rounded-lg font-bold border whitespace-nowrap transition-all tabular-nums ${
                   filterFrequency === bucket
-                    ? "bg-[#102D78] text-white border-[#102D78]"
+                    ? "bg-[#102D78] text-white border-[#102D78] shadow-2xs"
                     : "bg-white text-slate-700 border-slate-200 hover:border-[#2457D6]"
                 }`}
               >
@@ -542,50 +597,50 @@ export function ComplianceDiscoveryStep({
             ))}
           </div>
 
-          {/* View Switcher: By Frequency / By Function / Master Table */}
-          <div className="inline-flex items-center bg-white border border-slate-200 rounded-xl p-0.5 text-[11px] font-bold self-start">
+          {/* Crisp Single-Line View Switcher */}
+          <div className="inline-flex items-center bg-white border border-slate-200 rounded-xl p-0.5 text-[11px] font-bold self-start shrink-0">
             <button
               type="button"
               onClick={() => setViewMode("frequency")}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg whitespace-nowrap transition-colors ${
                 viewMode === "frequency"
-                  ? "bg-[#102D78] text-white"
+                  ? "bg-[#102D78] text-white shadow-2xs"
                   : "text-slate-600 hover:text-[#102D78]"
               }`}
             >
-              <Clock className="w-3.5 h-3.5" />
+              <Clock className="w-3.5 h-3.5 shrink-0" />
               <span>By Frequency</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode("function")}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg whitespace-nowrap transition-colors ${
                 viewMode === "function"
-                  ? "bg-[#102D78] text-white"
+                  ? "bg-[#102D78] text-white shadow-2xs"
                   : "text-slate-600 hover:text-[#102D78]"
               }`}
             >
-              <FolderKanban className="w-3.5 h-3.5" />
+              <FolderKanban className="w-3.5 h-3.5 shrink-0" />
               <span>By Function</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode("table")}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg whitespace-nowrap transition-colors ${
                 viewMode === "table"
-                  ? "bg-[#102D78] text-white"
+                  ? "bg-[#102D78] text-white shadow-2xs"
                   : "text-slate-600 hover:text-[#102D78]"
               }`}
             >
-              <List className="w-3.5 h-3.5" />
+              <List className="w-3.5 h-3.5 shrink-0" />
               <span>Master Table</span>
             </button>
           </div>
         </div>
 
-        {/* Search + Function + Applicability Filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-          <div className="relative">
+        {/* Search + Function + Applicability Row */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 text-xs">
+          <div className="relative md:col-span-6">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -599,7 +654,7 @@ export function ComplianceDiscoveryStep({
           <select
             value={filterFunction}
             onChange={(e) => setFilterFunction(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold text-slate-700"
+            className="md:col-span-3 px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold text-slate-700"
           >
             <option value="all">All Functions ({functionNames.length})</option>
             {functionNames.map((fn) => (
@@ -612,7 +667,7 @@ export function ComplianceDiscoveryStep({
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value as any)}
-            className="px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold text-slate-700"
+            className="md:col-span-3 px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold text-slate-700"
           >
             <option value="all">All Decisions ({counts.total})</option>
             <option value="Applicable">Applicable ({counts.applicable})</option>
@@ -622,9 +677,9 @@ export function ComplianceDiscoveryStep({
         </div>
       </div>
 
-      {/* MASTER COMPLIANCE LIST (GROUPED BY FREQUENCY OR FUNCTION, OR FLAT TABLE) */}
+      {/* MASTER COMPLIANCE TABLES */}
       {viewMode !== "table" ? (
-        <div className="space-y-3">
+        <div className="space-y-3.5">
           {groupedEntries.length === 0 ? (
             <div className="p-8 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs font-semibold text-slate-500">
               No compliance obligations match your current filter.
@@ -643,7 +698,7 @@ export function ComplianceDiscoveryStep({
                   <button
                     type="button"
                     onClick={() => toggleGroup(groupLabel)}
-                    className="w-full px-4 py-3 bg-gradient-to-r from-[#F8FAFF] to-white border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-blue-50/40 transition-colors"
+                    className="w-full px-4 py-3 bg-gradient-to-r from-[#F8FAFF] via-white to-[#F8FAFF] border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-blue-50/40 transition-colors"
                   >
                     <div className="flex items-center gap-2.5">
                       {isCollapsed ? (
@@ -666,12 +721,12 @@ export function ComplianceDiscoveryStep({
 
                     <div className="flex items-center gap-2 text-[10px] font-bold">
                       {critCount > 0 && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 tabular-nums">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 tabular-nums">
                           <ShieldAlert className="w-3 h-3" />
                           {critCount} Critical
                         </span>
                       )}
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
                         {appCount}/{items.length} Applicable
                       </span>
                     </div>
@@ -679,17 +734,8 @@ export function ComplianceDiscoveryStep({
 
                   {!isCollapsed && (
                     <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs border-collapse">
-                        <thead className="bg-slate-50/70 border-b border-slate-100 text-[10px] font-extrabold uppercase text-slate-500">
-                          <tr>
-                            <th className="py-2.5 px-4">Obligation &amp; Statutory Act</th>
-                            <th className="py-2.5 px-3">Frequency &amp; ISO</th>
-                            <th className="py-2.5 px-3">Org Member &amp; Roles</th>
-                            <th className="py-2.5 px-3">Escalation Levels</th>
-                            <th className="py-2.5 px-3">CMS / Agents / Master</th>
-                            <th className="py-2.5 px-4 text-right">Decision</th>
-                          </tr>
-                        </thead>
+                      <table className="w-full min-w-[860px] table-fixed text-left text-xs border-collapse">
+                        {renderTableHead()}
                         <tbody className="divide-y divide-slate-100">
                           {items.map((o) => renderObligationRow(o))}
                         </tbody>
@@ -703,18 +749,9 @@ export function ComplianceDiscoveryStep({
         </div>
       ) : (
         <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-2xs">
-          <div className="overflow-x-auto max-h-[540px] overflow-y-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold uppercase text-slate-500">
-                <tr>
-                  <th className="py-3 px-4">Obligation &amp; Statutory Act</th>
-                  <th className="py-3 px-3">Frequency &amp; ISO</th>
-                  <th className="py-3 px-3">Org Member &amp; Roles</th>
-                  <th className="py-3 px-3">Escalation Levels</th>
-                  <th className="py-3 px-3">CMS / Agents / Master</th>
-                  <th className="py-3 px-4 text-right">Decision</th>
-                </tr>
-              </thead>
+          <div className="overflow-x-auto max-h-[560px] overflow-y-auto">
+            <table className="w-full min-w-[860px] table-fixed text-left text-xs border-collapse">
+              {renderTableHead()}
               <tbody className="divide-y divide-slate-100">
                 {visible.length === 0 ? (
                   <tr>
