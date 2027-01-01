@@ -141,18 +141,38 @@ export interface KeyPersonItem {
   isPrimary: boolean;
 }
 
+export interface NotificationEventRule {
+  eventKey: string;
+  label: string;
+  severity: "Critical" | "High" | "Medium";
+  email: boolean;
+  inApp: boolean;
+  whatsapp: boolean;
+  webhook: boolean;
+}
+
 export interface NotificationRulesData {
   emailEnabled: boolean;
   inAppEnabled: boolean;
+  whatsappEnabled?: boolean;
+  whatsappNumber?: string;
   webhookEnabled: boolean;
   webhookUrl: string;
+  ccEmails?: string;
   reminderDays: number[];
   escalationL1Role: string;
   escalationL2Role: string;
   escalationL3Role: string;
+  escalationL1Recipient?: string;
+  escalationL2Recipient?: string;
+  escalationL3Recipient?: string;
   escalationAfterDaysL2: number;
   escalationAfterDaysL3: number;
   digestFrequency: "Daily" | "Weekly" | "Fortnightly" | "Monthly";
+  digestTime?: string;
+  quietHoursEnabled?: boolean;
+  pauseWeekendsNonCritical?: boolean;
+  eventRules?: NotificationEventRule[];
 }
 
 export interface DiscoveredObligationItem {
@@ -411,15 +431,31 @@ export function useOrganizationSetup() {
       notifications: {
         emailEnabled: true,
         inAppEnabled: true,
+        whatsappEnabled: false,
+        whatsappNumber: user?.mobileNumber || "",
         webhookEnabled: false,
         webhookUrl: "",
+        ccEmails: user?.email || "",
         reminderDays: [30, 15, 7, 1],
         escalationL1Role: "Responsible Owner",
         escalationL2Role: "Department Head",
         escalationL3Role: isHc ? "Medical Superintendent / CCO" : "Chief Compliance Officer / CEO",
+        escalationL1Recipient: user?.fullName || "",
+        escalationL2Recipient: "",
+        escalationL3Recipient: "",
         escalationAfterDaysL2: 3,
         escalationAfterDaysL3: 7,
         digestFrequency: "Weekly",
+        digestTime: "09:00",
+        quietHoursEnabled: true,
+        pauseWeekendsNonCritical: true,
+        eventRules: [
+          { eventKey: "deadlines", label: "Upcoming Statutory Deadlines", severity: "High", email: true, inApp: true, whatsapp: true, webhook: false },
+          { eventKey: "overdue", label: "Overdue Compliance Escalations", severity: "Critical", email: true, inApp: true, whatsapp: true, webhook: true },
+          { eventKey: "licenses", label: isHc ? "License & NOC Renewals (CEA / BMW / AERB / Fire)" : "License & Permit Renewals (Factory / SPCB / Fire)", severity: "Critical", email: true, inApp: true, whatsapp: true, webhook: true },
+          { eventKey: "regulatory", label: "Regulatory Amendments & Gazette Updates", severity: "Medium", email: true, inApp: true, whatsapp: false, webhook: false },
+          { eventKey: "audit_capa", label: "Audit Findings & CAPA Assignments", severity: "High", email: true, inApp: true, whatsapp: false, webhook: true },
+        ],
       },
       dataSources: buildEmptyDataSources(),
       discoveredObligations: [],

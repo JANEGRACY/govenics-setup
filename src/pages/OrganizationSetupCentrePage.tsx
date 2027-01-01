@@ -422,6 +422,10 @@ export default function OrganizationSetupCentrePage() {
                   )}
                   {activeStepKey === "notifications" && (
                     <NotificationsAlertsStep
+                      industryMode={industryMode}
+                      orgName={state.orgConfig.legalName || user?.companyName || "Your Organization"}
+                      employees={state.employees}
+                      keyPersons={state.keyPersons}
                       data={state.notifications}
                       onChange={(notifications) => setState((prev) => ({ ...prev, notifications }))}
                     />
