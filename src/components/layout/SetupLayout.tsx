@@ -42,11 +42,11 @@ export function SetupLayout({ children }: SetupLayoutProps) {
       {/* Executive Standalone Topbar */}
       <header className="grc-topbar sticky top-0 z-40 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0C1B3A] via-[#102D78] to-[#2457D6] p-1.5 shadow-sm flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-white border border-slate-200/90 p-1 shadow-xs flex items-center justify-center shrink-0">
             <img
               src="/logo.png"
-              alt="GOVENICS"
-              className="h-full w-auto object-contain brightness-0 invert"
+              alt="ISI India"
+              className="h-full w-auto object-contain"
             />
           </div>
           <div className="min-w-0">
