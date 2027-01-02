@@ -80,29 +80,6 @@ function frequencyPillStyle(bucket: FrequencyBucket): string {
   }
 }
 
-function resolveComplianceAgent(o: DiscoveredObligationItem): string {
-  const text = `${o.functionKey} ${o.functionName} ${o.complianceName} ${o.actAndRule}`.toLowerCase();
-  if (/licens|cea|permit|registration|factory act|establishment/.test(text)) return "Licensing Agent";
-  if (/bmw|waste|spcb|pollution|etp|stp|environment|esg|ehs/.test(text)) return "EHS / BMW Agent";
-  if (/pharm|drug|ndps|narcotic|blood|transfusion/.test(text)) return "Pharmacy Agent";
-  if (/aerb|pcpndt|radiation|equipment|calibration|lab|nabl|diagnostic/.test(text)) return "Diagnostics Agent";
-  if (/ipc|hai|infection|ot|icu|clinical|patient|nabh|surgical/.test(text)) return "Clinical Agent";
-  if (/fire|building|lift|electrical|boiler|peso|safety|disaster/.test(text)) return "Fire & Safety Agent";
-  if (/dpdp|privacy|cyber|cert-in|abdm|ehr|it|data|records/.test(text)) return "Privacy & IT Agent";
-  if (/gst|tax|tds|finance|account|audit|roc|mca/.test(text)) return "Tax & Finance Agent";
-  if (/labour|hr|epf|esic|posh|clra|wage|staff|credential/.test(text)) return "HR & Labour Agent";
-  return "GRC AI Agent";
-}
-
-function buildCmsSearchUrl(o: DiscoveredObligationItem): string {
-  const keyword = (o.complianceName || o.actAndRule || o.functionName)
-    .replace(/\([^)]*\)/g, "")
-    .split(/[,–-]/)[0]
-    .trim()
-    .slice(0, 60);
-  return `${CMS_BASE_URL}/?s=${encodeURIComponent(keyword)}`;
-}
-
 function criticalityPill(level: DiscoveredObligationItem["criticality"]): string {
   switch (level) {
     case "Critical":
@@ -268,12 +245,11 @@ export function ComplianceDiscoveryStep({
   const renderTableHead = () => (
     <thead className="bg-slate-50/90 border-b border-slate-200/90 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
       <tr>
-        <th className="py-3 pl-4 pr-3 w-[27%] text-left">Obligation &amp; Statutory Act</th>
-        <th className="py-3 px-2.5 w-[13%] text-left">Frequency &amp; ISO</th>
-        <th className="py-3 px-2.5 w-[17%] text-left">Org Member &amp; Roles</th>
-        <th className="py-3 px-2.5 w-[17%] text-left">Escalation Levels</th>
-        <th className="py-3 px-2.5 w-[14%] text-left">CMS / Agents / Master</th>
-        <th className="py-3 pl-2.5 pr-4 w-[12%] text-right">Decision</th>
+        <th className="py-3 pl-4 pr-3 w-[32%] text-left">Obligation &amp; Statutory Act</th>
+        <th className="py-3 px-3 w-[15%] text-left">Frequency &amp; ISO</th>
+        <th className="py-3 px-3 w-[20%] text-left">Org Member &amp; Roles</th>
+        <th className="py-3 px-3 w-[20%] text-left">Escalation Levels</th>
+        <th className="py-3 pl-3 pr-4 w-[13%] text-right">Decision</th>
       </tr>
     </thead>
   );
@@ -281,8 +257,6 @@ export function ComplianceDiscoveryStep({
   const renderObligationRow = (o: (typeof merged)[number]) => {
     const raci = raciMap.get(o.functionKey);
     const member = resolveAssignedMember(o);
-    const agentName = resolveComplianceAgent(o);
-    const cmsUrl = buildCmsSearchUrl(o);
 
     return (
       <tr key={o.templateId} className="hover:bg-blue-50/35 transition-colors">
@@ -395,47 +369,8 @@ export function ComplianceDiscoveryStep({
           </div>
         </td>
 
-        {/* Col 5: Direct Links (CMS / Agent / Master) */}
-        <td className="py-3.5 px-2.5 align-top">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-1">
-              <a
-                href={cmsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={`Open "${o.complianceName}" in CMS Library`}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-indigo-50 text-indigo-700 border border-slate-200 hover:border-indigo-300 text-[10px] font-bold transition-colors leading-none"
-              >
-                <Globe className="w-2.5 h-2.5 shrink-0" />
-                <span>CMS</span>
-              </a>
-              <button
-                type="button"
-                onClick={() => navigateToCompliancePortal("/grc/automation")}
-                title={`Open ${agentName} in Compliance Agents`}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-violet-50 text-violet-700 border border-slate-200 hover:border-violet-300 text-[10px] font-bold transition-colors leading-none"
-              >
-                <Bot className="w-2.5 h-2.5 shrink-0" />
-                <span>Agent</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateToCompliancePortal("/grc/master-compliance")}
-                title="Open in Master Compliance"
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#EAF1FF] hover:bg-[#2457D6] text-[#102D78] hover:text-white border border-blue-200 text-[10px] font-bold transition-colors leading-none"
-              >
-                <BookMarked className="w-2.5 h-2.5 shrink-0" />
-                <span>Master</span>
-              </button>
-            </div>
-            <div className="text-[10px] font-semibold text-slate-400 truncate" title={agentName}>
-              {agentName}
-            </div>
-          </div>
-        </td>
-
-        {/* Col 6: Applicability Decision */}
-        <td className="py-3.5 pl-2.5 pr-4 align-top text-right">
+        {/* Col 5: Applicability Decision */}
+        <td className="py-3.5 pl-3 pr-4 align-top text-right">
           <select
             value={o.applicabilityStatus}
             onChange={(e) =>
@@ -755,7 +690,7 @@ export function ComplianceDiscoveryStep({
               <tbody className="divide-y divide-slate-100">
                 {visible.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-slate-500 font-semibold">
+                    <td colSpan={5} className="py-8 text-center text-slate-500 font-semibold">
                       No compliance obligations match your current filter.
                     </td>
                   </tr>
