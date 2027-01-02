@@ -20,7 +20,6 @@ import {
   Calendar,
   BookMarked,
   LayoutDashboard,
-  Bot,
   Layers,
   List,
   FolderKanban,
@@ -438,16 +437,6 @@ export function ComplianceDiscoveryStep({
             <span>CMS Library</span>
             <ExternalLink className="w-3 h-3 opacity-55" />
           </a>
-
-          <button
-            type="button"
-            onClick={() => navigateToCompliancePortal("/grc/automation")}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-violet-300 hover:bg-violet-50/40 text-slate-700 hover:text-violet-700 text-[11px] font-bold transition-colors"
-          >
-            <Bot className="w-3.5 h-3.5 text-violet-600" />
-            <span>Compliance Agents</span>
-            <ExternalLink className="w-3 h-3 opacity-55" />
-          </button>
 
           <button
             type="button"
